@@ -1,0 +1,22 @@
+{
+  "name": "@composio/agent-plugins",
+  "version": "0.1.0",
+  "description": "Shared Composio skills for agent harnesses",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "docs:refresh": "bun scripts/docs-refresh.ts",
+    "new:skill": "bun src/authoring/new-skill.ts",
+    "lint:skills": "bun src/authoring/lint.ts",
+    "check:manifests": "bun src/manifests/check.ts",
+    "verify:install": "bun scripts/verify-install.ts",
+    "eval": "bun evals/cli.ts",
+    "set-version": "bun scripts/set-version.ts",
+    "build:release": "bun scripts/build-release-tree.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "7.0.2"
+  }
+}
