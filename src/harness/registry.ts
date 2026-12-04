@@ -35,7 +35,7 @@ export const harnesses: Harness[] = [
     skills: "skills", mcp: ".codex-plugin/servers.json", credential: "CODEX_API_KEY",
     install: source => [["plugin", "marketplace", "add", source], ["plugin", "add", qualified]],
     list: ["app-server", "--stdio"],
-    headless: prompt => ["exec", "--json", "--skip-git-repo-check", "-c", "allow_login_shell=false", prompt],
+    headless: prompt => ["exec", "--json", "--sandbox", "workspace-write", "--skip-git-repo-check", "-c", "allow_login_shell=false", prompt],
   },
   {
     id: "pi", binary: "pi", configEnv: "PI_CODING_AGENT_DIR",

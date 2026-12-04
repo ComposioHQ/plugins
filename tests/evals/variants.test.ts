@@ -9,6 +9,14 @@ test("a variant edits only the copied description", () => {
   try {
     cpSync("skills", join(dir, "skills"), { recursive: true });
     applyVariant(dir, { skill: "composio", description: "Test description." });
+    const installed = readFileSync(
+      join(dir, "skills/composio/SKILL.md"),
+      "utf8",
+    );
+    expect(Bun.YAML.parse(installed.split("---")[1])).toHaveProperty(
+      "description",
+      "Test description.",
+    );
     expect(readFileSync("skills/composio/SKILL.md", "utf8")).toBe(source);
     expect(
       readFileSync(join(dir, "skills/composio/SKILL.md"), "utf8").split(

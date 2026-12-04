@@ -11,6 +11,34 @@ export interface Outcome {
   reason?: string;
 }
 
+export function hasAuthenticationError(
+  stderr: string,
+  stdout: string,
+): boolean {
+  const auth =
+    /\b(?:401|unauthorized|not logged in|login required|authentication (?:failed|required)|invalid (?:api[ _-]?key|token)|please (?:sign in|log in))\b/i;
+  if (auth.test(stderr)) return true;
+  for (const line of stdout.split("\n")) {
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!event || typeof event !== "object") continue;
+    const error =
+      event.type === "error" || event.type === "turn.failed"
+        ? (event.error?.message ?? event.message ?? event.error)
+        : event.is_error === true
+          ? event.result
+          : event.event === "result"
+            ? event.result?.error
+            : undefined;
+    if (typeof error === "string" && auth.test(error)) return true;
+  }
+  return false;
+}
+
 export async function runCell(
   host: Harness,
   source: string,
@@ -52,22 +80,7 @@ export async function runCell(
     const output = result.stdout ?? "";
     if (result.error) return { status: "failed", reason: "host-process-error" };
     if (result.status !== 0) {
-      // Scope classification to errors emitted by the process. An agent's answer can mention credentials.
-      const diagnostic =
-        (result.stderr || "") +
-        "\n" +
-        output
-          .split("\n")
-          .filter((line) =>
-            /"(?:type|event)"\s*:\s*"(?:error|result|turn\.failed)"/.test(line),
-          )
-          .join("\n");
-      if (
-        !invoked &&
-        /authentication|not logged in|login required|please (?:run .*login|sign in)|invalid.{0,12}api.?key|unauthorized|401/i.test(
-          diagnostic,
-        )
-      ) {
+      if (!invoked && hasAuthenticationError(result.stderr || "", output)) {
         return {
           status: "blocked",
           reason: "host-authentication " + host.credential,
