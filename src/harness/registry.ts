@@ -52,6 +52,6 @@ export const harnesses: Harness[] = [
     manifest: ".grok-plugin/plugin.json", marketplaces: [".grok-plugin/marketplace.json"],
     skills: "skills", mcp: ".grok-plugin/servers.json", credential: "XAI_API_KEY",
     install: source => [["plugin", "install", source, "--trust"]], list: ["inspect", "--json"],
-    headless: prompt => ["-p", prompt, "--output-format", "stream-json"],
+    headless: prompt => ["-p", prompt, "--output-format", "streaming-messages-json"],
   },
 ];
