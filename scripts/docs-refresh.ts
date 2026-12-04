@@ -2,6 +2,8 @@ import { readFile, writeFile, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 
+import { harnesses } from "../src/harness/registry";
+
 const root = resolve(import.meta.dir, "..");
 const model = "opencode-go/deepseek-v4.1-flash";
 const headings = [
@@ -167,14 +169,8 @@ async function extract(name: string, sources: string[]): Promise<string> {
 }
 
 async function main(args: string[]) {
-  const names: Record<string, string> = {
-    claude: "claude",
-    codex: "codex",
-    pi: "pi",
-    antigravity: "agy",
-    grok: "grok",
-    opencode: "opencode",
-  };
+  const names: Record<string, string> = Object.fromEntries(harnesses.map(host => [host.id, host.binary]));
+  names.opencode = "opencode";
   const check = args[0] === "--check";
   const selected = args.slice(check ? 1 : 0);
   if (selected.some((name) => !Object.hasOwn(names, name)))

@@ -3,13 +3,12 @@ import { createInterface } from "node:readline";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import type { Cell } from "./cell";
-import { marketplace, plugin, type Harness } from "./registry";
+import { qualified, plugin, type Harness } from "./registry";
 
 export type InstallResult =
   | { status: "passed"; binary: string }
   | { status: "blocked" | "failed"; reason: string; detail?: string };
 
-const qualified = plugin + "@" + marketplace;
 const lock = Bun.TOML.parse(readFileSync(new URL("../../mise.lock", import.meta.url), "utf8"));
 const pins = (lock as { tools: Record<string, { version: string }[]> }).tools;
 

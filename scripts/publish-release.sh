@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The workflow passes the verified release artifact and checks out its source commit.
 tree=$(cd "${1:?Pass the verified plugin-only directory}" && pwd)
 version=$(jq -er '.version | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' "$tree/package.json")
 name=$(jq -er '.name' "$tree/package.json")

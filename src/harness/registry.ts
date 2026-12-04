@@ -2,7 +2,7 @@ export const plugin = "composio";
 export const marketplace = "composio-plugins";
 export const repository = "ComposioHQ/plugins";
 export const mcpUrl = "https://connect.composio.dev/mcp";
-const qualified = `${plugin}@${marketplace}`;
+export const qualified = `${plugin}@${marketplace}`;
 
 export interface Harness {
   id: "claude" | "codex" | "pi" | "antigravity" | "grok";
@@ -13,6 +13,7 @@ export interface Harness {
   skills: string;
   mcp: string | null;
   credential: string;
+  validate?(tree: string): string[];
   install(source: string): string[][];
   list: string[];
   headless(prompt: string): string[];
@@ -25,6 +26,7 @@ export const harnesses: Harness[] = [
     skills: "skills", mcp: ".claude-plugin/servers.json", credential: "ANTHROPIC_API_KEY",
     install: source => [["plugin", "marketplace", "add", source], ["plugin", "install", qualified]],
     list: ["plugin", "details", qualified],
+    validate: tree => ["plugin", "validate", tree, "--strict"],
     headless: prompt => ["-p", prompt, "--output-format", "stream-json", "--verbose", "--allowedTools", "Bash(composio:*)", "Skill"],
   },
   {
@@ -45,6 +47,7 @@ export const harnesses: Harness[] = [
     id: "antigravity", binary: "agy", configEnv: "HOME",
     manifest: ".antigravity-plugin/plugin.json", marketplaces: [], skills: "skills", mcp: "mcp_config.json",
     credential: "GEMINI_API_KEY", install: source => [["plugin", "install", source]], list: ["plugin", "list", "--json"],
+    validate: tree => ["plugin", "validate", tree, "--strict"],
     headless: prompt => ["-p", prompt, "--output-format", "stream-json", "--print-timeout", "90s"],
   },
   {
@@ -52,6 +55,7 @@ export const harnesses: Harness[] = [
     manifest: ".grok-plugin/plugin.json", marketplaces: [".grok-plugin/marketplace.json"],
     skills: "skills", mcp: ".grok-plugin/servers.json", credential: "XAI_API_KEY",
     install: source => [["plugin", "install", source, "--trust"]], list: ["inspect", "--json"],
+    validate: tree => ["plugin", "validate", tree],
     headless: prompt => ["-p", prompt, "--output-format", "streaming-messages-json"],
   },
 ];
