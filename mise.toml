@@ -1,0 +1,31 @@
+min_version = "2026.11.8"
+
+[tool_alias]
+bun = "http:bun"
+
+[tools]
+node = "26.14.0"
+claude = "2.1.336"
+codex = "0.173.0"
+pi = "1.8.0"
+agy = "1.5.23"
+grok = "1.0.100"
+opencode = "2.4.4"
+
+[tools.bun]
+version = "1.4.5+a7733435c"
+bin_path = "package/bin"
+
+[tools.bun.platforms.macos-arm64]
+url = "https://registry.npmjs.org/@oven/bun-darwin-aarch64/-/bun-darwin-aarch64-1.4.5.tgz"
+checksum = "sha512:e0c2055c799cb47d84840c4b5e6dbfab136dbf5edd16d2c9ca5bda382b2b82ae8a4aa1d3b3a796e584ab26345b27161425a47dd357ec37c25f64e6be0ac5a959"
+
+[tools.bun.platforms.linux-x64]
+url = "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.5.tgz"
+checksum = "sha512:2165fd0442e8187014b4ca2791e49a35a6705f3464fa80f0e8c93e1c115777728760804d06c20646ea4c64f7203680db2692eeea00098c8a0854f66db75689d6"
+
+
+[settings]
+lockfile = true
+locked = true
+lockfile_platforms = ["macos-arm64", "linux-x64"]
