@@ -24,8 +24,8 @@ export function buildReleaseTree(source: string, dest: string): void {
       const copy = join(staging, path);
       mkdirSync(dirname(copy), {recursive: true});
       if (path === "package.json") {
-        const {name, version, description, license, pi} = JSON.parse(readFileSync(original, "utf8"));
-        writeFileSync(copy, JSON.stringify({name, version, description, license, pi}, null, 2) + "\n");
+        const {name, version, description, license, repository, pi} = JSON.parse(readFileSync(original, "utf8"));
+        writeFileSync(copy, JSON.stringify({name, version, description, license, repository, pi}, null, 2) + "\n");
       } else {
         cpSync(original, copy, {recursive: true, filter: file => {
           const info = lstatSync(file);
