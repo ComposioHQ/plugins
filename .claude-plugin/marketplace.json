@@ -1,0 +1,16 @@
+{
+  "name": "composio-plugins",
+  "owner": {
+    "name": "Composio"
+  },
+  "plugins": [
+    {
+      "name": "composio",
+      "source": "./",
+      "description": "Discover tools and work across connected apps with Composio."
+    }
+  ],
+  "metadata": {
+    "description": "Composio skills for working with connected apps."
+  }
+}

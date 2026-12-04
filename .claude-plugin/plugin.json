@@ -1,0 +1,14 @@
+{
+  "name": "composio",
+  "version": "0.1.0",
+  "description": "Discover tools and work across connected apps with Composio.",
+  "author": {
+    "name": "Composio"
+  },
+  "license": "MIT",
+  "homepage": "https://composio.dev",
+  "repository": "https://github.com/ComposioHQ/plugins",
+  "skills": "./skills/",
+  "mcpServers": "./.claude-plugin/servers.json",
+  "privacyPolicyUrl": "https://composio.dev/privacy"
+}

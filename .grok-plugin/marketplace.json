@@ -1,0 +1,13 @@
+{
+  "name": "composio-plugins",
+  "owner": {
+    "name": "Composio"
+  },
+  "plugins": [
+    {
+      "name": "composio",
+      "source": "./",
+      "description": "Discover tools and work across connected apps with Composio."
+    }
+  ]
+}
