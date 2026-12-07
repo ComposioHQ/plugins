@@ -16,7 +16,7 @@ test("an unavailable credential blocks the cell before harness installation", as
 test("the eval CLI lists without a run, requires a selector, and rejects unknown flags", () => {
   const run = (...args: string[]) =>
     Bun.spawnSync([process.execPath, "evals/cli.ts", ...args]);
-  expect(run("--list").stdout.toString().trim()).toBe("composio/triggers");
+  expect(run("--list").stdout.toString().trim()).toBe("composio/triggers\ncomposio/paid-web-search");
   expect(run().exitCode).toBe(2);
   expect(run("--unknown").exitCode).toBe(2);
 });

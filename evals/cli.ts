@@ -15,6 +15,7 @@ import { applyVariant, extract, hashTree } from "./extract";
 import { summarize, type Environment } from "./grade";
 import { runCell, type Outcome } from "./run";
 import { scenario } from "./scenarios/composio-triggers";
+import { paidWebSearch, runPaidWebSearch } from "./scenarios/paid-web-search";
 
 interface Arm {
   name: string;
@@ -42,11 +43,12 @@ async function main() {
     },
   });
   if (values.list) {
-    console.log(scenario.id);
+    console.log([scenario.id, paidWebSearch.id].join("\n"));
     return 0;
   }
+  if (values.id === paidWebSearch.id) return runPaidWebSearch();
   if (values.id !== scenario.id)
-    throw Error("Select --id " + scenario.id + " or --list");
+    throw Error("Use --list to choose an eval, then pass --id <id>");
   const selected = harnesses.filter(
     (h) => !values.harness || h.id === values.harness,
   );
