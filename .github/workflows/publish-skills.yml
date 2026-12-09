@@ -7,6 +7,7 @@ on:
       - "skills/**"
       - "experiments/**"
       - "scripts/build-skill-bundles.ts"
+      - "scripts/publish-skills.ts"
       - ".github/workflows/publish-skills.yml"
   workflow_dispatch:
 
@@ -33,67 +34,7 @@ jobs:
           install_args: bun
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run lint:skills
-      - name: Build skill bundles and manifest
-        id: build
-        run: |
-          sha="${GITHUB_SHA}"
-          short_sha="${sha:0:7}"
-          tag="skills-${short_sha}"
-          out="${RUNNER_TEMP}/skill-bundles"
-          base_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
-          bun run build:skills-manifest --out "$out" --commit "$sha" --base-url "$base_url"
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "out=${out}" >> "$GITHUB_OUTPUT"
-      - name: Publish GitHub release assets
+      - name: Build and publish skill bundles
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="${{ steps.build.outputs.tag }}"
-          out="${{ steps.build.outputs.out }}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            # Reuse existing published ZIPs and their matching manifest on reruns so client
-            # checksums are never invalidated.
-            if gh release download "$tag" -p "manifest.json" -D "$out" --clobber 2>/dev/null; then
-              echo "Reusing published release ${tag} and its manifest.json."
-            else
-              gh release upload "$tag" "$out"/*.zip "$out/manifest.json" || true
-            fi
-          else
-            gh release create "$tag" "$out"/*.zip "$out/manifest.json" \
-              --target "${GITHUB_SHA}" \
-              --title "Skill bundles ${tag}" \
-              --notes "Automated skill bundle release for ${GITHUB_SHA}."
-          fi
-      - name: Update skills-manifest branch
-        run: |
-          out="${{ steps.build.outputs.out }}"
-          work=$(mktemp -d)
-          trap 'rm -rf "$work"' EXIT
-          cp "$out/manifest.json" "$work/manifest.json"
-          previous=$(git ls-remote --heads origin refs/heads/skills-manifest | cut -f1)
-          parents=()
-          if [[ -n "$previous" ]]; then
-            git fetch --no-tags origin "$previous"
-            published_commit=$(git show "${previous}:manifest.json" | jq -r '.commit // empty' 2>/dev/null || true)
-            if [[ -n "$published_commit" && "$published_commit" != "${GITHUB_SHA}" ]] \
-              && git merge-base --is-ancestor "${GITHUB_SHA}" "$published_commit" 2>/dev/null; then
-              echo "Skipping manifest update: ${published_commit} is already newer than ${GITHUB_SHA}."
-              exit 0
-            fi
-            parents=(-p "$previous")
-          fi
-          gitdir=$(git rev-parse --absolute-git-dir)
-          (
-            cd "$work"
-            export GIT_DIR="$gitdir" GIT_WORK_TREE="$work" GIT_INDEX_FILE="$work/.index"
-            git add --force -- manifest.json
-            git -c user.name=github-actions -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' \
-              commit-tree "$(git write-tree)" ${parents[@]+"${parents[@]}"} \
-              -m "Update skill manifest for ${GITHUB_SHA:0:7}" > "$work/.commit"
-          )
-          commit=$(cat "$work/.commit")
-          if [[ -n "$previous" ]]; then
-            git push --force-with-lease="refs/heads/skills-manifest:${previous}" origin "${commit}:refs/heads/skills-manifest"
-          else
-            git push origin "${commit}:refs/heads/skills-manifest"
-          fi
+        run: bun scripts/publish-skills.ts
