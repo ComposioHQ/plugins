@@ -6,12 +6,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { lintSkill } from "../src/authoring/lint";
 
 export interface ExperimentVariantConfig {
   readonly weight: number;
@@ -41,6 +43,11 @@ export interface SkillManifest {
 const VARIANT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SKILL_DIR_NAME = "composio";
 
+function isOutside(parent: string, target: string): boolean {
+  const rel = relative(parent, target);
+  return rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel);
+}
+
 function copyStaticTree(src: string, dest: string): void {
   cpSync(src, dest, {
     recursive: true,
@@ -66,6 +73,7 @@ function validateConfig(root: string, raw: unknown): ExperimentsConfig {
   if (!obj.variants || typeof obj.variants !== "object" || Array.isArray(obj.variants)) {
     throw new Error("experiments/skills.json: variants must be an object.");
   }
+  const canonicalRoot = realpathSync(root);
   const variants: Record<string, ExperimentVariantConfig> = {};
   let totalWeight = 0;
   for (const [name, entry] of Object.entries(obj.variants as Record<string, unknown>)) {
@@ -84,9 +92,16 @@ function validateConfig(root: string, raw: unknown): ExperimentsConfig {
         throw new Error(`Variant "${name}" overlay must be a non-empty relative path.`);
       }
       const resolvedOverlay = resolve(root, overlay);
-      const rel = relative(root, resolvedOverlay);
-      if (rel.startsWith("..") || rel.startsWith("/") || !existsSync(resolvedOverlay)) {
-        throw new Error(`Variant "${name}" overlay must point to an existing directory inside the repo: ${overlay}`);
+      if (isOutside(root, resolvedOverlay) || !existsSync(resolvedOverlay)) {
+        throw new Error(
+          `Variant "${name}" overlay must point to an existing directory inside the repo: ${overlay}`
+        );
+      }
+      const canonicalOverlay = realpathSync(resolvedOverlay);
+      if (isOutside(canonicalRoot, canonicalOverlay) || !lstatSync(canonicalOverlay).isDirectory()) {
+        throw new Error(
+          `Variant "${name}" overlay resolves outside the repo or is not a directory: ${overlay}`
+        );
       }
       variants[name] = { weight, overlay };
     } else {
@@ -94,7 +109,7 @@ function validateConfig(root: string, raw: unknown): ExperimentsConfig {
     }
     totalWeight += weight;
   }
-  if (!(obj.defaultVariant in variants)) {
+  if (!Object.prototype.hasOwnProperty.call(variants, obj.defaultVariant)) {
     throw new Error(`defaultVariant "${obj.defaultVariant}" is not defined in variants.`);
   }
   if (totalWeight <= 0) {
@@ -104,6 +119,8 @@ function validateConfig(root: string, raw: unknown): ExperimentsConfig {
 }
 
 function zipDirectory(parentDir: string, folderName: string, outZip: string): void {
+  // Always build a fresh archive so deleted source files never linger on rebuilds.
+  rmSync(outZip, { force: true });
   const proc = Bun.spawnSync(["zip", "-rq", outZip, folderName], {
     cwd: parentDir,
     stdout: "pipe",
@@ -149,6 +166,11 @@ export function buildSkillBundles(options: {
       copyStaticTree(baseSkillDir, skillStage);
       if (variant.overlay) {
         copyStaticTree(resolve(root, variant.overlay), skillStage);
+      }
+
+      const lintErrors = lintSkill(realpathSync(skillStage));
+      if (lintErrors.length > 0) {
+        throw new Error(`Variant "${name}" failed skill lint:\n${lintErrors.join("\n")}`);
       }
 
       const zipFilename = `composio-skill-${name}-${shortSha}.zip`;

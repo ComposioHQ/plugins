@@ -29,7 +29,7 @@ function outside(directory: string, path: string) {
   return subpath === ".." || subpath.startsWith(".." + sep) || isAbsolute(subpath);
 }
 
-function lintSkill(directory: string) {
+export function lintSkill(directory: string) {
   const entry = join(directory, "SKILL.md");
   const errors: string[] = [];
   if (!existsSync(entry)) return [`${entry}: Add a SKILL.md entry point.`];

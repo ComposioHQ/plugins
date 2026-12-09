@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: publish-skills
@@ -19,7 +19,10 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,7 +31,7 @@ jobs:
         with:
           version: 2026.11.8
           install_args: bun
-      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run lint:skills
       - name: Build skill bundles and manifest
         id: build
@@ -48,9 +51,16 @@ jobs:
           tag="${{ steps.build.outputs.tag }}"
           out="${{ steps.build.outputs.out }}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$out"/*.zip "$out/manifest.json" --clobber
+            # Reuse existing published ZIPs and their matching manifest on reruns so client
+            # checksums are never invalidated.
+            if gh release download "$tag" -p "manifest.json" -D "$out" --clobber 2>/dev/null; then
+              echo "Reusing published release ${tag} and its manifest.json."
+            else
+              gh release upload "$tag" "$out"/*.zip "$out/manifest.json" || true
+            fi
           else
             gh release create "$tag" "$out"/*.zip "$out/manifest.json" \
+              --target "${GITHUB_SHA}" \
               --title "Skill bundles ${tag}" \
               --notes "Automated skill bundle release for ${GITHUB_SHA}."
           fi
@@ -64,6 +74,12 @@ jobs:
           parents=()
           if [[ -n "$previous" ]]; then
             git fetch --no-tags origin "$previous"
+            published_commit=$(git show "${previous}:manifest.json" | jq -r '.commit // empty' 2>/dev/null || true)
+            if [[ -n "$published_commit" && "$published_commit" != "${GITHUB_SHA}" ]] \
+              && git merge-base --is-ancestor "${GITHUB_SHA}" "$published_commit" 2>/dev/null; then
+              echo "Skipping manifest update: ${published_commit} is already newer than ${GITHUB_SHA}."
+              exit 0
+            fi
             parents=(-p "$previous")
           fi
           gitdir=$(git rev-parse --absolute-git-dir)

@@ -118,4 +118,45 @@ describe("buildSkillBundles", () => {
       })
     ).toThrow(/existing directory inside the repo/);
   });
+
+  test("rejects inherited Object prototype keys as defaultVariant and invalid overlay frontmatter", () => {
+    const fakeRepo = makeTempDir("composio-bundles-proto-");
+    const outDir = makeTempDir("composio-bundles-out-");
+    cpSync(join(REPO_ROOT, "package.json"), join(fakeRepo, "package.json"));
+    cpSync(join(REPO_ROOT, "skills"), join(fakeRepo, "skills"), { recursive: true });
+    mkdirSync(join(fakeRepo, "experiments", "bad-md"), { recursive: true });
+    writeFileSync(join(fakeRepo, "experiments", "bad-md", "SKILL.md"), "# No frontmatter\n");
+
+    writeFileSync(
+      join(fakeRepo, "experiments", "skills.json"),
+      JSON.stringify({
+        defaultVariant: "constructor",
+        variants: { control: { weight: 100 } },
+      })
+    );
+    expect(() =>
+      buildSkillBundles({
+        root: fakeRepo,
+        outDir,
+        commit: "1234567abcdef1234567abcdef1234567abcdef1",
+        baseDownloadUrl: "https://example.test/releases",
+      })
+    ).toThrow(/not defined in variants/);
+
+    writeFileSync(
+      join(fakeRepo, "experiments", "skills.json"),
+      JSON.stringify({
+        defaultVariant: "control",
+        variants: { control: { weight: 100, overlay: "experiments/bad-md" } },
+      })
+    );
+    expect(() =>
+      buildSkillBundles({
+        root: fakeRepo,
+        outDir,
+        commit: "1234567abcdef1234567abcdef1234567abcdef1",
+        baseDownloadUrl: "https://example.test/releases",
+      })
+    ).toThrow(/failed skill lint/);
+  });
 });
