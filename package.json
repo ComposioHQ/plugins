@@ -4,7 +4,10 @@
   "description": "Shared Composio skills for agent harnesses",
   "type": "module",
   "license": "MIT",
-  "repository": {"type": "git", "url": "git+https://github.com/ComposioHQ/plugins.git"},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ComposioHQ/plugins.git"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "docs:refresh": "bun scripts/docs-refresh.ts",
@@ -14,7 +17,8 @@
     "verify:install": "bun scripts/verify-install.ts",
     "eval": "bun evals/cli.ts",
     "set-version": "bun scripts/set-version.ts",
-    "build:release": "bun scripts/build-release-tree.ts"
+    "build:release": "bun scripts/build-release-tree.ts",
+    "build:skills-manifest": "bun scripts/build-skill-bundles.ts"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
