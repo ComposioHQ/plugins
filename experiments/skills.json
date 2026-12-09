@@ -1,0 +1,8 @@
+{
+  "defaultVariant": "control",
+  "variants": {
+    "control": {
+      "weight": 100
+    }
+  }
+}
