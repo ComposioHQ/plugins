@@ -1,9 +1,6 @@
 import { Console, Effect, FileSystem, Path, Schema, Stdio } from "effect";
 
-const SkillName = Schema.String.check(
-  Schema.isMaxLength(64),
-  Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-);
+const SkillName = Schema.String.check(Schema.isMaxLength(64), Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/));
 export const validName = Schema.is(SkillName);
 
 class SkillScaffoldError extends Schema.TaggedError<SkillScaffoldError>()("SkillScaffoldError", {
@@ -24,18 +21,22 @@ const main = Effect.gen(function* () {
   }
 
   const directory = path.join("skills", name);
+
   yield* fs.makeDirectory("skills", { recursive: true });
   yield* fs.makeDirectory(directory).pipe(
-    Effect.catchIf(
-      (error) => error.reason._tag === "AlreadyExists",
-      (cause) => new SkillScaffoldError({
-        message: `${directory} already exists. Choose a new name or edit the existing skill.`,
-        cause,
-      }),
+    Effect.catchReason(
+      "PlatformError",
+      "AlreadyExists",
+      (_reason, cause) =>
+        new SkillScaffoldError({
+          message: `${directory} already exists. Choose a new name or edit the existing skill.`,
+          cause,
+        }),
     ),
   );
 
   const entry = path.join(directory, "SKILL.md");
+
   yield* fs.writeFileString(
     entry,
     `---\nname: ${name}\ndescription: Describe what this skill does and when to use it.\n---\n\n# ${name}\n\nWrite the steps for completing the task here.\n`,
@@ -47,8 +48,12 @@ const main = Effect.gen(function* () {
 if (import.meta.main) {
   const BunRuntime = await import("@effect/platform-bun/BunRuntime");
   const BunServices = await import("@effect/platform-bun/BunServices");
-  BunRuntime.runMain(main.pipe(
-    Effect.tapError((error) => Console.error(error.message)),
-    Effect.provide(BunServices.layer),
-  ), { disableErrorReporting: true });
+
+  BunRuntime.runMain(
+    main.pipe(
+      Effect.tapError((error) => Console.error(error.message)),
+      Effect.provide(BunServices.layer),
+    ),
+    { disableErrorReporting: true },
+  );
 }

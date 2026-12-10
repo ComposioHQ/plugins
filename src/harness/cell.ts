@@ -19,11 +19,16 @@ export const createCell = (host: Harness) =>
     const binDir = path.join(root, "bin");
     const tmp = path.join(root, "tmp");
     const configDir = host.configEnv === "HOME" ? home : path.join(home, "host-config");
+
     for (const dir of [cwd, binDir, tmp, configDir]) {
       yield* fs.makeDirectory(dir, { recursive: true });
     }
+
     return {
-      root, home, cwd, binDir,
+      root,
+      home,
+      cwd,
+      binDir,
       env: {
         HOME: home,
         PATH: [binDir, "/usr/bin", "/bin"].join(path.sep === "\\" ? ";" : ":"),

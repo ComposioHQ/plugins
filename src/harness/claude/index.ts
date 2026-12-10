@@ -16,15 +16,29 @@ export const claude: Harness = {
   skills: "skills",
   mcp,
   credentials: ["ANTHROPIC_API_KEY"],
-  installCommands: source => [["plugin", "marketplace", "add", source], ["plugin", "install", qualified]],
-  validationArgs: tree => ["plugin", "validate", tree, "--strict"],
-  headlessArgs: prompt => ["-p", prompt, "--output-format", "stream-json", "--verbose", "--allowedTools", "Bash(composio:*)", "Skill"],
-  listSkills: ({ run }) => Effect.gen(function* () {
-    const detail = yield* run(["plugin", "details", qualified]);
-    const inventory = detail.match(/^[ \t]*Skills \(\d+\)[ \t]*([^\n]*)$/m);
-    return { names: inventory ? inventory[1].trim().split(/[,\s]+/) : [], detail };
-  }),
-  isInstalledSkill: name => name === plugin,
+  installCommands: (source) => [
+    ["plugin", "marketplace", "add", source],
+    ["plugin", "install", qualified],
+  ],
+  validationArgs: (tree) => ["plugin", "validate", tree, "--strict"],
+  headlessArgs: (prompt) => [
+    "-p",
+    prompt,
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--allowedTools",
+    "Bash(composio:*)",
+    "Skill",
+  ],
+  listSkills: ({ run }) =>
+    Effect.gen(function* () {
+      const detail = yield* run(["plugin", "details", qualified]);
+      const inventory = detail.match(/^[ \t]*Skills \(\d+\)[ \t]*([^\n]*)$/m);
+
+      return { names: inventory ? inventory[1].trim().split(/[,\s]+/) : [], detail };
+    }),
+  isInstalledSkill: (name) => name === plugin,
   checkManifest(tree, pkg) {
     return checkMarketplacePlugin(tree, this, mcp, pkg.version, stringMarketplacePath);
   },

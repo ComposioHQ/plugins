@@ -13,11 +13,13 @@ export type InstallResult =
 const run = (command: ChildProcess.Command, timeout: "5 seconds" | "45 seconds") =>
   Effect.gen(function* () {
     const { stdout, stderr, exitCode } = yield* capture(command, 8 * 1024 * 1024);
+
     if (exitCode !== 0) {
       return yield* new HarnessInstallError({
         message: stderr.toString("utf8").trim() || stdout.toString("utf8").trim() || "Process exited " + exitCode,
       });
     }
+
     return stdout.toString("utf8");
   }).pipe(Effect.timeout(timeout));
 
@@ -28,28 +30,40 @@ export const installAndList = (host: Harness, source: string, cell: Cell, search
     const PATH = searchPath ?? (yield* Config.String("PATH").pipe(Config.withDefault("")));
     // Resolve mise shims before moving the child into its isolated working directory.
     const mise = Bun.which("mise", { PATH });
-    const shim = mise
-      ? yield* run(ChildProcess.make(mise, ["which", host.binary], {
+
+    let shim = "";
+
+    if (mise) {
+      shim = yield* run(
+        ChildProcess.make(mise, ["which", host.binary], {
           cwd: root,
           stdin: "ignore",
           forceKillAfter: "1 second",
-        }), "5 seconds").pipe(Effect.orElseSucceed(() => ""))
-      : "";
+        }),
+        "5 seconds",
+      ).pipe(Effect.orElseSucceed(() => ""));
+    }
+
     const binary = shim.trim() || Bun.which(host.binary, { PATH });
+
     if (!binary) {
       return { status: "blocked", reason: "host-not-installed", detail: host.binary } satisfies InstallResult;
     }
 
     const runHost = (args: readonly string[], input?: string) =>
-      run(ChildProcess.make(binary, args, {
-        cwd: cell.cwd,
-        env: cell.env,
-        stdin: input === undefined ? "ignore" : Stream.make(new TextEncoder().encode(input)),
-        forceKillAfter: "1 second",
-      }), "45 seconds");
+      run(
+        ChildProcess.make(binary, args, {
+          cwd: cell.cwd,
+          env: cell.env,
+          stdin: input === undefined ? "ignore" : Stream.make(new TextEncoder().encode(input)),
+          forceKillAfter: "1 second",
+        }),
+        "45 seconds",
+      );
 
     const reported = (yield* runHost(["--version"])).trim();
     const { [host.binary]: expected } = yield* readLockedToolVersions(root, [host.binary]);
+
     if (reported.match(/\b\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\b/)?.[0] !== expected) {
       return {
         status: "blocked",
@@ -59,13 +73,24 @@ export const installAndList = (host: Harness, source: string, cell: Cell, search
     }
 
     for (const args of host.installCommands(path.resolve(source))) yield* runHost(args);
+
     const listing = yield* host.listSkills({ binary, cell, run: runHost });
+
     if (listing.names.filter((name) => host.isInstalledSkill(name)).length !== 1) {
-      return { status: "failed", reason: "skill-count-mismatch", detail: listing.detail.trim() } satisfies InstallResult;
+      return {
+        status: "failed",
+        reason: "skill-count-mismatch",
+        detail: listing.detail.trim(),
+      } satisfies InstallResult;
     }
+
     return { status: "passed", binary } satisfies InstallResult;
-  }).pipe(Effect.catch((error) => Effect.succeed<InstallResult>({
-    status: "failed",
-    reason: "install-or-list-failed",
-    detail: String(error),
-  })));
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed<InstallResult>({
+        status: "failed",
+        reason: "install-or-list-failed",
+        detail: String(error),
+      }),
+    ),
+  );

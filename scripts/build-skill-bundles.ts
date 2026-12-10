@@ -11,69 +11,90 @@ class InvalidSkillBundle extends Schema.TaggedError<InvalidSkillBundle>()("Inval
 
 const variantName = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,63}$/));
 const weight = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
-const experimentsConfig = Schema.fromJsonString(Schema.Struct({
-  defaultVariant: variantName,
-  variants: Schema.Record(variantName, Schema.Struct({
-    weight,
-    overlay: Schema.optionalKey(Schema.NonEmptyString),
-  })),
-}));
+const experimentsConfig = Schema.fromJsonString(
+  Schema.Struct({
+    defaultVariant: variantName,
+    variants: Schema.Record(
+      variantName,
+      Schema.Struct({
+        weight,
+        overlay: Schema.optionalKey(Schema.NonEmptyString),
+      }),
+    ),
+  }),
+);
 const packageVersion = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const SKILL_DIR_NAME = "composio";
 
-export const skillManifest = Schema.fromJsonString(Schema.Struct({
-  schemaVersion: Schema.Literal(1),
-  generatedAt: Schema.String,
-  commit: Schema.String,
-  defaultVariant: variantName,
-  variants: Schema.Record(variantName, Schema.Struct({
-    version: Schema.String,
-    weight,
-    url: Schema.String,
-    sha256: Schema.String,
-  })),
-}));
-type SkillManifestVariant = typeof skillManifest.Type.variants[string];
+export const skillManifest = Schema.fromJsonString(
+  Schema.Struct({
+    schemaVersion: Schema.Literal(1),
+    generatedAt: Schema.String,
+    commit: Schema.String,
+    defaultVariant: variantName,
+    variants: Schema.Record(
+      variantName,
+      Schema.Struct({
+        version: Schema.String,
+        weight,
+        url: Schema.String,
+        sha256: Schema.String,
+      }),
+    ),
+  }),
+);
+type SkillManifestVariant = (typeof skillManifest.Type.variants)[string];
 
-const readConfig = (root: string) => Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const configPath = path.join(root, "experiments", "skills.json");
-  const contents = yield* fs.readFileString(configPath);
-  const config = yield* Schema.decodeUnknownEffect(experimentsConfig)(contents).pipe(
-    Effect.mapError(cause => new InvalidSkillBundle({ message: `${configPath}: ${cause.message}`, cause }))
-  );
-  if (!Object.hasOwn(config.variants, config.defaultVariant)) {
-    return yield* new InvalidSkillBundle({
-      message: `defaultVariant "${config.defaultVariant}" is not defined in variants.`,
-    });
-  }
-  if (!Object.values(config.variants).some(variant => variant.weight > 0)) {
-    return yield* new InvalidSkillBundle({ message: "Total variant weight must be greater than 0." });
-  }
+const readConfig = (root: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const configPath = path.join(root, "experiments", "skills.json");
+    const contents = yield* fs.readFileString(configPath);
+    const config = yield* Schema.decodeUnknownEffect(experimentsConfig)(contents).pipe(
+      Effect.mapError((cause) => new InvalidSkillBundle({ message: `${configPath}: ${cause.message}`, cause })),
+    );
 
-  const canonicalRoot = yield* fs.realPath(root);
-  const isOutside = (parent: string, target: string) => {
-    const rel = path.relative(parent, target);
-    return rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel);
-  };
-  for (const [name, { overlay }] of Object.entries(config.variants)) {
-    if (overlay === undefined) continue;
-    const resolved = path.resolve(root, overlay);
-    if (isOutside(root, resolved) || !(yield* fs.exists(resolved))) {
+    if (!Object.hasOwn(config.variants, config.defaultVariant)) {
       return yield* new InvalidSkillBundle({
-        message: `Variant "${name}" overlay must point to an existing directory inside the repo: ${overlay}`,
+        message: `defaultVariant "${config.defaultVariant}" is not defined in variants.`,
       });
     }
-    const canonical = yield* fs.realPath(resolved);
-    if (isOutside(canonicalRoot, canonical) || (yield* fs.lstat(canonical)).type !== "Directory") {
-      return yield* new InvalidSkillBundle({
-        message: `Variant "${name}" overlay resolves outside the repo or is not a directory: ${overlay}`,
-      });
+
+    if (!Object.values(config.variants).some((variant) => variant.weight > 0)) {
+      return yield* new InvalidSkillBundle({ message: "Total variant weight must be greater than 0." });
     }
-  }
-  return config;
-});
+
+    const canonicalRoot = yield* fs.realPath(root);
+
+    const isOutside = (parent: string, target: string) => {
+      const rel = path.relative(parent, target);
+
+      return rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel);
+    };
+
+    for (const [name, { overlay }] of Object.entries(config.variants)) {
+      if (overlay === undefined) continue;
+
+      const resolved = path.resolve(root, overlay);
+
+      if (isOutside(root, resolved) || !(yield* fs.exists(resolved))) {
+        return yield* new InvalidSkillBundle({
+          message: `Variant "${name}" overlay must point to an existing directory inside the repo: ${overlay}`,
+        });
+      }
+
+      const canonical = yield* fs.realPath(resolved);
+
+      if (isOutside(canonicalRoot, canonical) || (yield* fs.lstat(canonical)).type !== "Directory") {
+        return yield* new InvalidSkillBundle({
+          message: `Variant "${name}" overlay resolves outside the repo or is not a directory: ${overlay}`,
+        });
+      }
+    }
+
+    return config;
+  });
 
 export const buildSkillBundles = (options: {
   readonly root: string;
@@ -81,111 +102,131 @@ export const buildSkillBundles = (options: {
   readonly commit: string;
   readonly baseDownloadUrl: string;
   readonly generatedAt?: string;
-}) => Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const root = path.resolve(options.root);
-  const outDir = path.resolve(options.outDir);
-  const baseSkillDir = path.join(root, "skills", SKILL_DIR_NAME);
-  if (!(yield* fs.exists(path.join(baseSkillDir, "SKILL.md")))) {
-    return yield* new InvalidSkillBundle({ message: `Missing base skill at ${baseSkillDir}/SKILL.md` });
-  }
+}) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = path.resolve(options.root);
+    const outDir = path.resolve(options.outDir);
+    const baseSkillDir = path.join(root, "skills", SKILL_DIR_NAME);
 
-  const pkg = yield* Schema.decodeUnknownEffect(packageVersion)(yield* fs.readFileString(path.join(root, "package.json")));
-  const config = yield* readConfig(root);
-  if (!/^[a-f0-9]{7,}$/i.test(options.commit)) {
-    return yield* new InvalidSkillBundle({ message: `Invalid commit SHA: ${options.commit}` });
-  }
-  const shortSha = options.commit.slice(0, 7);
-  const baseUrl = options.baseDownloadUrl.replace(/\/+$/, "");
-  yield* fs.makeDirectory(outDir, { recursive: true });
-  const staging = yield* fs.makeTempDirectoryScoped({ prefix: "composio-skill-bundles-" });
-  const manifestVariants: Record<string, SkillManifestVariant> = {};
-  const assets: string[] = [];
-
-  for (const [name, variant] of Object.entries(config.variants)) {
-    const variantStage = path.join(staging, name);
-    const skillStage = path.join(variantStage, SKILL_DIR_NAME);
-    yield* copyStaticTree(baseSkillDir, skillStage);
-    if (variant.overlay) {
-      yield* copyStaticTree(path.resolve(root, variant.overlay), skillStage);
+    if (!(yield* fs.exists(path.join(baseSkillDir, "SKILL.md")))) {
+      return yield* new InvalidSkillBundle({ message: `Missing base skill at ${baseSkillDir}/SKILL.md` });
     }
 
-    const lintErrors = yield* lintSkill(yield* fs.realPath(skillStage));
-    if (lintErrors.length > 0) {
-      return yield* new InvalidSkillBundle({
-        message: `Variant "${name}" failed skill lint:\n${lintErrors.join("\n")}`,
+    const pkg = yield* Schema.decodeUnknownEffect(packageVersion)(
+      yield* fs.readFileString(path.join(root, "package.json")),
+    );
+    const config = yield* readConfig(root);
+
+    if (!/^[a-f0-9]{7,}$/i.test(options.commit)) {
+      return yield* new InvalidSkillBundle({ message: `Invalid commit SHA: ${options.commit}` });
+    }
+
+    const shortSha = options.commit.slice(0, 7);
+    const baseUrl = options.baseDownloadUrl.replace(/\/+$/, "");
+
+    yield* fs.makeDirectory(outDir, { recursive: true });
+    const staging = yield* fs.makeTempDirectoryScoped({ prefix: "composio-skill-bundles-" });
+    const manifestVariants: Record<string, SkillManifestVariant> = {};
+    const assets: string[] = [];
+
+    for (const [name, variant] of Object.entries(config.variants)) {
+      const variantStage = path.join(staging, name);
+      const skillStage = path.join(variantStage, SKILL_DIR_NAME);
+
+      yield* copyStaticTree(baseSkillDir, skillStage);
+
+      if (variant.overlay) {
+        yield* copyStaticTree(path.resolve(root, variant.overlay), skillStage);
+      }
+
+      const lintErrors = yield* lintSkill(yield* fs.realPath(skillStage));
+
+      if (lintErrors.length > 0) {
+        return yield* new InvalidSkillBundle({
+          message: `Variant "${name}" failed skill lint:\n${lintErrors.join("\n")}`,
+        });
+      }
+
+      const filename = `composio-skill-${name}-${shortSha}.zip`;
+      const zipPath = path.join(staging, filename);
+
+      yield* checkedCommand("zip", ["-rq", zipPath, SKILL_DIR_NAME], { cwd: variantStage });
+      const bytes = yield* fs.readFile(zipPath);
+      const digest = yield* Effect.tryPromise({
+        try: () => crypto.subtle.digest("SHA-256", new Uint8Array(bytes)),
+        catch: (cause) => new InvalidSkillBundle({ message: `Could not hash ${filename}.`, cause }),
       });
+      const sha256 = new Uint8Array(digest).toHex();
+
+      manifestVariants[name] = {
+        version: `${pkg.version}+${shortSha}`,
+        weight: variant.weight,
+        url: `${baseUrl}/${filename}`,
+        sha256,
+      };
+      assets.push(filename);
     }
 
-    const filename = `composio-skill-${name}-${shortSha}.zip`;
-    const zipPath = path.join(staging, filename);
-    yield* checkedCommand("zip", ["-rq", zipPath, SKILL_DIR_NAME], { cwd: variantStage });
-    const bytes = yield* fs.readFile(zipPath);
-    const digest = yield* Effect.tryPromise({
-      try: () => crypto.subtle.digest("SHA-256", new Uint8Array(bytes)),
-      catch: cause => new InvalidSkillBundle({ message: `Could not hash ${filename}.`, cause }),
-    });
-    const sha256 = new Uint8Array(digest).toHex();
-
-    manifestVariants[name] = {
-      version: `${pkg.version}+${shortSha}`,
-      weight: variant.weight,
-      url: `${baseUrl}/${filename}`,
-      sha256,
+    const manifest: typeof skillManifest.Type = {
+      schemaVersion: 1,
+      generatedAt: options.generatedAt ?? new Date(yield* Clock.currentTimeMillis).toISOString(),
+      commit: options.commit,
+      defaultVariant: config.defaultVariant,
+      variants: manifestVariants,
     };
-    assets.push(filename);
-  }
 
-  const manifest: typeof skillManifest.Type = {
-    schemaVersion: 1,
-    generatedAt: options.generatedAt ?? new Date(yield* Clock.currentTimeMillis).toISOString(),
-    commit: options.commit,
-    defaultVariant: config.defaultVariant,
-    variants: manifestVariants,
-  };
-  yield* fs.writeFileString(path.join(staging, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
-  assets.push("manifest.json");
-  const output = yield* fs.makeTempDirectoryScoped({ directory: outDir, prefix: ".skill-bundles-" });
-  for (const asset of assets) {
-    yield* fs.copyFile(path.join(staging, asset), path.join(output, asset));
-  }
-  for (const asset of assets) {
-    yield* fs.rename(path.join(output, asset), path.join(outDir, asset));
-  }
-  return manifest;
-}).pipe(Effect.scoped);
+    yield* fs.writeFileString(path.join(staging, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+    assets.push("manifest.json");
+    const output = yield* fs.makeTempDirectoryScoped({ directory: outDir, prefix: ".skill-bundles-" });
+
+    for (const asset of assets) {
+      yield* fs.copyFile(path.join(staging, asset), path.join(output, asset));
+    }
+
+    for (const asset of assets) {
+      yield* fs.rename(path.join(output, asset), path.join(outDir, asset));
+    }
+
+    return manifest;
+  }).pipe(Effect.scoped);
 
 const main = Effect.gen(function* () {
   const path = yield* Path.Path;
   const args = yield* (yield* Stdio.Stdio).args;
   const { values } = yield* Effect.try({
-    try: () => parseArgs({
-      args: [...args],
-      options: {
-        out: { type: "string" },
-        commit: { type: "string" },
-        "base-url": { type: "string" },
-      },
-    }),
-    catch: cause => new InvalidSkillBundle({ message: String(cause), cause }),
+    try: () =>
+      parseArgs({
+        args: [...args],
+        options: {
+          out: { type: "string" },
+          commit: { type: "string" },
+          "base-url": { type: "string" },
+        },
+      }),
+    catch: (cause) => new InvalidSkillBundle({ message: String(cause), cause }),
   });
+
   if (!values.out || !values.commit || !values["base-url"]) {
     yield* Console.error("Usage: bun run build:skills-manifest --out <dir> --commit <sha> --base-url <url>");
     process.exitCode = 2;
     return;
   }
+
   const manifest = yield* buildSkillBundles({
     root: path.resolve(import.meta.dir, ".."),
     outDir: values.out,
     commit: values.commit,
     baseDownloadUrl: values["base-url"],
   });
+
   yield* Console.log(`Built ${Object.keys(manifest.variants).length} skill bundle(s) at ${path.resolve(values.out)}`);
 });
 
 if (import.meta.main) {
   const BunRuntime = await import("@effect/platform-bun/BunRuntime");
   const BunServices = await import("@effect/platform-bun/BunServices");
+
   BunRuntime.runMain(main.pipe(Effect.provide(BunServices.layer)));
 }

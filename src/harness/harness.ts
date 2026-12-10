@@ -43,7 +43,9 @@ export interface Harness extends HarnessManifest {
   readonly environment?: Readonly<Record<string, string>>;
   readonly credentials: readonly [string, ...string[]];
   installCommands(source: string): readonly (readonly string[])[];
-  listSkills(session: ListingSession): Effect.Effect<SkillListing, CommandError | Schema.SchemaError, ChildProcessSpawner>;
+  listSkills(
+    session: ListingSession,
+  ): Effect.Effect<SkillListing, CommandError | Schema.SchemaError, ChildProcessSpawner>;
   isInstalledSkill(name: string): boolean;
   validationArgs?(tree: string): readonly string[];
   checkManifest(tree: ManifestTree, pkg: PackageManifest): Effect.Effect<void, PlatformError.PlatformError>;
