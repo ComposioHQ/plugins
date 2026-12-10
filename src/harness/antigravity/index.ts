@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { checkHostedServer, checkPluginManifest } from "../../manifests/native";
-import type { Harness } from "../harness";
+import type { Harness, McpConfig } from "../harness";
 import { mcpUrls, plugin } from "../plugin";
 import { observeRouting } from "./transcript";
 
@@ -10,6 +10,8 @@ const decodeListing = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Ar
   skills: Schema.optionalKey(Schema.Array(Schema.String)),
 }))));
 
+const mcp: McpConfig = { file: "mcp_config.json", url: mcpUrls.default };
+
 export const antigravity: Harness = {
   id: "antigravity",
   binary: "agy",
@@ -17,7 +19,7 @@ export const antigravity: Harness = {
   manifest: ".antigravity-plugin/plugin.json",
   marketplaces: [],
   skills: "skills",
-  mcp: { file: "mcp_config.json", url: mcpUrls.default },
+  mcp,
   credentials: ["GEMINI_API_KEY"],
   installCommands: source => [["plugin", "install", source]],
   validationArgs: tree => ["plugin", "validate", tree, "--strict"],
@@ -30,8 +32,8 @@ export const antigravity: Harness = {
   }),
   isInstalledSkill: name => name === plugin,
   checkManifest(tree, pkg) {
-    return checkPluginManifest(tree, this, pkg?.version, () => this.skills).pipe(
-      Effect.andThen(checkHostedServer(tree, this, server => server?.serverUrl)),
+    return checkPluginManifest(tree, this, pkg.version, () => this.skills).pipe(
+      Effect.andThen(checkHostedServer(tree, this, mcp, server => server?.serverUrl)),
     );
   },
   observeRouting,

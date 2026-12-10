@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { checkMarketplacePlugin, stringMarketplacePath } from "../../manifests/native";
-import type { Harness } from "../harness";
+import type { Harness, McpConfig } from "../harness";
 import { mcpUrls, plugin } from "../plugin";
 import { observeRouting } from "./transcript";
 
@@ -11,6 +11,8 @@ const decodeListing = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.St
   })),
 })));
 
+const mcp: McpConfig = { file: ".grok-plugin/servers.json", url: mcpUrls.default };
+
 export const grok: Harness = {
   id: "grok",
   binary: "grok",
@@ -18,7 +20,7 @@ export const grok: Harness = {
   manifest: ".grok-plugin/plugin.json",
   marketplaces: [".grok-plugin/marketplace.json"],
   skills: "skills",
-  mcp: { file: ".grok-plugin/servers.json", url: mcpUrls.default },
+  mcp,
   credentials: ["XAI_API_KEY"],
   installCommands: source => [["plugin", "install", source, "--trust"]],
   validationArgs: tree => ["plugin", "validate", tree],
@@ -32,7 +34,7 @@ export const grok: Harness = {
   }),
   isInstalledSkill: name => name === plugin,
   checkManifest(tree, pkg) {
-    return checkMarketplacePlugin(tree, this, pkg?.version, stringMarketplacePath);
+    return checkMarketplacePlugin(tree, this, mcp, pkg.version, stringMarketplacePath);
   },
   observeRouting,
   docsSources: () => [

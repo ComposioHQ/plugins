@@ -24,12 +24,17 @@ interface SkillListing {
   readonly detail: string;
 }
 
+export interface McpConfig {
+  readonly file: string;
+  readonly url: string;
+}
+
 export interface HarnessManifest {
   readonly id: "claude" | "codex" | "pi" | "antigravity" | "grok";
   readonly manifest: string;
   readonly marketplaces: readonly string[];
   readonly skills: string;
-  readonly mcp: { readonly file: string; readonly url: string } | null;
+  readonly mcp: McpConfig | null;
 }
 
 export interface Harness extends HarnessManifest {
@@ -41,7 +46,7 @@ export interface Harness extends HarnessManifest {
   listSkills(session: ListingSession): Effect.Effect<SkillListing, CommandError | Schema.SchemaError, ChildProcessSpawner>;
   isInstalledSkill(name: string): boolean;
   validationArgs?(tree: string): readonly string[];
-  checkManifest(tree: ManifestTree, pkg: PackageManifest | undefined): Effect.Effect<void, PlatformError.PlatformError>;
+  checkManifest(tree: ManifestTree, pkg: PackageManifest): Effect.Effect<void, PlatformError.PlatformError>;
   headlessArgs(prompt: string): readonly string[];
   observeRouting(transcript: string): Iterable<Observation>;
   docsSources(version: string): readonly string[];

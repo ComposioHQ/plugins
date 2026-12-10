@@ -1,4 +1,4 @@
-import { Config, Effect, Option, Path, Stream } from "effect";
+import { Config, Effect, Path, Stream } from "effect";
 import { ChildProcess } from "effect/process";
 import { capture } from "../process";
 import type { Cell } from "./cell";
@@ -7,7 +7,8 @@ import { readLockedToolVersions } from "./tool-versions";
 
 export type InstallResult =
   | { status: "passed"; binary: string }
-  | { status: "blocked" | "failed"; reason: string; detail?: string };
+  | { status: "blocked"; reason: "host-not-installed" | "host-version-mismatch"; detail: string }
+  | { status: "failed"; reason: "skill-count-mismatch" | "install-or-list-failed"; detail: string };
 
 const run = (command: ChildProcess.Command, timeout: "5 seconds" | "45 seconds") =>
   Effect.gen(function* () {
@@ -24,20 +25,17 @@ export const installAndList = (host: Harness, source: string, cell: Cell, search
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const root = path.resolve(import.meta.dir, "../..");
-    const hostPath = searchPath === undefined ? yield* Config.option(Config.String("PATH")) : Option.some(searchPath);
-    let binary = Bun.which(host.binary, { PATH: Option.getOrUndefined(hostPath) });
-    if (searchPath === undefined) {
-      // Resolve mise shims before moving the child into its isolated working directory.
-      const mise = Bun.which("mise", { PATH: Option.getOrUndefined(hostPath) });
-      if (mise) {
-        const resolved = yield* run(ChildProcess.make(mise, ["which", host.binary], {
+    const PATH = searchPath ?? (yield* Config.String("PATH").pipe(Config.withDefault("")));
+    // Resolve mise shims before moving the child into its isolated working directory.
+    const mise = Bun.which("mise", { PATH });
+    const shim = mise
+      ? yield* run(ChildProcess.make(mise, ["which", host.binary], {
           cwd: root,
           stdin: "ignore",
           forceKillAfter: "1 second",
-        }), "5 seconds").pipe(Effect.orElseSucceed(() => ""));
-        if (resolved.trim()) binary = resolved.trim();
-      }
-    }
+        }), "5 seconds").pipe(Effect.orElseSucceed(() => ""))
+      : "";
+    const binary = shim.trim() || Bun.which(host.binary, { PATH });
     if (!binary) {
       return { status: "blocked", reason: "host-not-installed", detail: host.binary } satisfies InstallResult;
     }
@@ -51,11 +49,7 @@ export const installAndList = (host: Harness, source: string, cell: Cell, search
       }), "45 seconds");
 
     const reported = (yield* runHost(["--version"])).trim();
-    const versions = yield* readLockedToolVersions(root);
-    const expected = versions[host.binary];
-    if (!expected) {
-      return yield* new HarnessInstallError({ message: "Missing lockfile entry for " + host.binary });
-    }
+    const { [host.binary]: expected } = yield* readLockedToolVersions(root, [host.binary]);
     if (reported.match(/\b\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\b/)?.[0] !== expected) {
       return {
         status: "blocked",

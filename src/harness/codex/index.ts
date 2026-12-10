@@ -1,7 +1,7 @@
 import { Effect, Option, Queue, Schema, Stream } from "effect";
 import { ChildProcess } from "effect/process";
 import { checkMarketplacePlugin, localMarketplacePath } from "../../manifests/native";
-import { HarnessInstallError, type Harness } from "../harness";
+import { HarnessInstallError, type Harness, type McpConfig } from "../harness";
 import { mcpUrls, plugin, qualified } from "../plugin";
 import { observeRouting } from "./transcript";
 
@@ -67,6 +67,8 @@ const listSkills: Harness["listSkills"] = ({ binary, cell }) =>
     return { names, detail: JSON.stringify(names) };
   }).pipe(Effect.scoped, Effect.timeout("25 seconds"));
 
+const mcp: McpConfig = { file: ".codex-plugin/servers.json", url: mcpUrls.openai };
+
 export const codex: Harness = {
   id: "codex",
   binary: "codex",
@@ -74,14 +76,14 @@ export const codex: Harness = {
   manifest: ".codex-plugin/plugin.json",
   marketplaces: [".agents/plugins/marketplace.json"],
   skills: "skills",
-  mcp: { file: ".codex-plugin/servers.json", url: mcpUrls.openai },
+  mcp,
   credentials: ["CODEX_API_KEY", "OPENAI_API_KEY"],
   installCommands: source => [["plugin", "marketplace", "add", source], ["plugin", "add", qualified]],
   headlessArgs: prompt => ["exec", "--json", "--sandbox", "workspace-write", "--skip-git-repo-check", "-c", "allow_login_shell=false", prompt],
   listSkills,
   isInstalledSkill: name => name === `${plugin}:${plugin}`,
   checkManifest(tree, pkg) {
-    return checkMarketplacePlugin(tree, this, pkg?.version, localMarketplacePath);
+    return checkMarketplacePlugin(tree, this, mcp, pkg.version, localMarketplacePath);
   },
   observeRouting,
   docsSources: () => [

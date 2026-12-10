@@ -1,4 +1,4 @@
-import { Console, Effect, Schema, Stdio } from "effect";
+import { Console, Effect, Option, Schema, Stdio } from "effect";
 import { harnesses } from "../harness/registry";
 import { checkPackageManifest } from "./package";
 import { openManifestTree } from "./tree";
@@ -18,8 +18,9 @@ export const checkManifests = (directory: string) => Effect.gen(function* () {
   const pkg = yield* checkPackageManifest(tree);
   yield* tree.checkSkills;
 
-  for (const host of harnesses) {
-    yield* host.checkManifest(tree, pkg);
+  // Each harness manifest must match the package version, so a package.json that fails to parse ends those checks.
+  if (Option.isSome(pkg)) {
+    for (const host of harnesses) yield* host.checkManifest(tree, pkg.value);
   }
 
   yield* tree.checkPluginFiles;
