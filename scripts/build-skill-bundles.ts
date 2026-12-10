@@ -5,6 +5,12 @@ import { lintSkill } from "../src/authoring/lint";
 import { checkedCommand } from "./lib/command";
 import { copyStaticTree } from "./lib/static-tree";
 
+const buildFlags = {
+  out: Flag.String("out").pipe(Flag.withDescription("Output directory for bundles and manifest.json")),
+  commit: Flag.String("commit").pipe(Flag.withDescription("Git commit SHA to stamp into the manifest")),
+  baseUrl: Flag.String("base-url").pipe(Flag.withDescription("Base download URL for published bundles")),
+};
+
 class InvalidSkillBundle extends Schema.TaggedError<InvalidSkillBundle>()("InvalidSkillBundle", {
   message: Schema.String,
   cause: Schema.optionalKey(Schema.Unknown),
@@ -193,27 +199,20 @@ export const buildSkillBundles = (options: {
     return manifest;
   }).pipe(Effect.scoped);
 
-const buildCommand = Command.make(
-  "build-skill-bundles",
-  {
-    out: Flag.String("out").pipe(Flag.withDescription("Output directory for bundles and manifest.json")),
-    commit: Flag.String("commit").pipe(Flag.withDescription("Git commit SHA to stamp into the manifest")),
-    baseUrl: Flag.String("base-url").pipe(Flag.withDescription("Base download URL for published bundles")),
-  },
-  (options) =>
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const manifest = yield* buildSkillBundles({
-        root: path.resolve(import.meta.dir, ".."),
-        outDir: options.out,
-        commit: options.commit,
-        baseDownloadUrl: options.baseUrl,
-      });
+const buildCommand = Command.make("build-skill-bundles", buildFlags, (options) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const manifest = yield* buildSkillBundles({
+      root: path.resolve(import.meta.dir, ".."),
+      outDir: options.out,
+      commit: options.commit,
+      baseDownloadUrl: options.baseUrl,
+    });
 
-      yield* Console.log(
-        `Built ${Object.keys(manifest.variants).length} skill bundle(s) at ${path.resolve(options.out)}`,
-      );
-    }),
+    yield* Console.log(
+      `Built ${Object.keys(manifest.variants).length} skill bundle(s) at ${path.resolve(options.out)}`,
+    );
+  }),
 );
 
 if (import.meta.main) {
