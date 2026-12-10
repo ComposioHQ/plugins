@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { harnesses, marketplace, mcpUrl, plugin } from "../harness/registry";
+import { harnesses, marketplace, plugin } from "../harness/registry";
 
 export const stableVersion = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 
@@ -44,7 +44,7 @@ export function checkManifests(root: string): void {
     }
   }
   for (const host of harnesses) {
-    const { id, manifest, mcp } = host;
+    const { id, manifest, mcp, mcpUrl } = host;
     const data = id === "pi" ? pkg : read(manifest, id);
     const report = (message: string) => errors.push(`${id} ${manifest}: ${message}`);
     if (id !== "pi" && data.name !== plugin) report(`expected plugin name ${plugin}`);
