@@ -17,8 +17,10 @@ test("version bump updates all manifests together and rejects an equal or lower 
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "composio-release-" });
 
       yield* buildReleaseTree(repo, root);
+
       const run = (version: string) =>
         runCommand(process.execPath, [path.join(repo, "scripts/set-version.ts"), version], { cwd: root });
+
       const bumped = yield* run("2.3.4");
 
       expect(bumped.stderr).toBe("");
@@ -113,6 +115,7 @@ const publicationFixture = Effect.gen(function* () {
 
   yield* fs.makeDirectory(work);
   yield* buildReleaseTree(repo, release);
+
   const git = (...args: string[]) => checkedCommand("git", args, { cwd: work });
 
   yield* git("init", "--bare", remote);

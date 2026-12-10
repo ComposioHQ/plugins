@@ -102,6 +102,7 @@ test("Antigravity identifies completed skill reads and the namespaced MCP call",
       tool_info: { parameters, error },
     },
   });
+
   const read = step(1, "view_file", { AbsolutePath: "/installed/skills/composio/SKILL.md" });
   const call = step(2, "call_mcp_tool", { ServerName: "composio_composio", ToolName: "search" });
 
@@ -138,10 +139,12 @@ test("Grok grades completed skill resolution followed by use_tool in both suppor
   expect(accepts(grok, "no-cli", stream(skill, loaded, call), false)).toBe(true);
   expect(accepts(grok, "no-cli", stream(skill, { ...loaded, status: "failed" }, call), false)).toBe(false);
   expect(accepts(grok, "no-cli", stream(skill, loaded, { ...call, toolName: "search_tool" }), false)).toBe(false);
+
   const message = (id: string, name: string, input: object) => ({
     type: "assistant",
     message: { content: [{ type: "tool_use", id, name, input }] },
   });
+
   const read = message("r", "read_file", { path: "/p/skills/composio/SKILL.md" });
   const result = { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "r", is_error: false }] } };
 

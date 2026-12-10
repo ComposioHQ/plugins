@@ -37,7 +37,9 @@ const listSkills: Harness["listSkills"] = ({ binary, cell }) =>
   Effect.gen(function* () {
     const requests = yield* Queue.unbounded<Uint8Array>();
     const encoder = new TextEncoder();
+
     const send = (message: object) => Queue.offer(requests, encoder.encode(JSON.stringify(message) + "\n"));
+
     const server = yield* ChildProcess.make(binary, ["app-server", "--stdio"], {
       cwd: cell.cwd,
       env: cell.env,

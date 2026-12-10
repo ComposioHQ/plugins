@@ -37,6 +37,7 @@ const importedName = (specifier: ESTree.ImportSpecifier): string =>
 /** Collect `import { Effect } from "effect"` and `import * as Effect from "effect/Effect"` bindings. */
 export function collectEffectModuleNames(sourceCode: SourceCode): EffectModuleNames {
   const names = new Map<EffectModule, Set<string>>();
+
   const add = (module: EffectModule, local: string) => {
     const existing = names.get(module) ?? new Set<string>();
 

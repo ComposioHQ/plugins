@@ -11,9 +11,12 @@ const fixture = Effect.gen(function* () {
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "skill-authoring-" });
 
   yield* fs.makeDirectory(path.join(root, "skills/demo"), { recursive: true });
+
   const write = (file: string, content: string) => fs.writeFileString(path.join(root, "skills/demo", file), content);
+
   const run = (name: string, ...args: string[]) =>
     runScript(root, path.join(import.meta.dir, "../src/authoring", name + ".ts"), args);
+
   const lint = (content: string) => write("SKILL.md", content).pipe(Effect.andThen(run("lint")));
 
   return { run, write, lint, readEntry: fs.readFileString(path.join(root, "skills/demo/SKILL.md")) };

@@ -14,15 +14,18 @@ export const openManifestTree = (directory: string) =>
     const path = yield* Path.Path;
     const root = yield* fs.realPath(directory);
     const diagnostics: string[] = [];
+
     const report = (location: string, message: string) => {
       diagnostics.push(`${location}: ${message}`);
     };
+
     const read = <A>(file: string, host: string, decode: (text: string) => Effect.Effect<A, Schema.SchemaError>) =>
       fs.readFileString(path.join(root, file)).pipe(
         Effect.flatMap(decode),
         Effect.tapError((error) => Effect.sync(() => report(`${host} ${file}`, error.message))),
         Effect.option,
       );
+
     const pointsTo = (reference: string | undefined, expected: string) =>
       Effect.gen(function* () {
         if (!reference || (!reference.startsWith("./") && reference !== expected)) return false;
@@ -32,12 +35,14 @@ export const openManifestTree = (directory: string) =>
 
         return target === canonical && (yield* fs.exists(target)) && (yield* fs.realPath(target)) === canonical;
       });
+
     const hasSharedSkills = (declared: readonly (string | undefined)[] | undefined, registered: string) =>
       Effect.gen(function* () {
         return (
           declared?.length === 1 && (yield* pointsTo(declared[0], "skills")) && (yield* pointsTo(registered, "skills"))
         );
       });
+
     const checkSkills = Effect.gen(function* () {
       const skills = path.join(root, "skills");
 
@@ -53,6 +58,7 @@ export const openManifestTree = (directory: string) =>
         }
       }
     });
+
     const checkHooks = (directory: string): Effect.Effect<void, PlatformError.PlatformError> =>
       Effect.gen(function* () {
         for (const entry of yield* fs.readDirectoryEntries(path.join(root, directory))) {
@@ -67,6 +73,7 @@ export const openManifestTree = (directory: string) =>
           }
         }
       });
+
     const checkPluginFiles = Effect.gen(function* () {
       if (yield* fs.exists(path.join(root, "plugin.json"))) report("plugin.json", "use each harness's own manifest");
 

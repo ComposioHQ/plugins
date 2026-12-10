@@ -101,7 +101,9 @@ test("pi finds its probe response among other output lines and refuses output wi
   Effect.runPromise(
     Effect.gen(function* () {
       const cell = yield* createCell(pi);
+
       const listing = (detail: string) => pi.listSkills({ binary: "pi", cell, run: () => Effect.succeed(detail) });
+
       const response = JSON.stringify({
         id: "probe",
         type: "response",

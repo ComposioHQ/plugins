@@ -114,6 +114,7 @@ export const lintSkill = (directory: string) =>
 
         if (outside(yield* fs.realPath(targetPath))) return `Move the target of "${target}" inside this skill.`;
       });
+
     const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
     for (const file of files) {

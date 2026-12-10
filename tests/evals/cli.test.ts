@@ -42,6 +42,7 @@ test("the eval CLI lists without a run, requires a selector, and rejects unknown
   Effect.runPromise(
     Effect.gen(function* () {
       const run = (...args: string[]) => capture(ChildProcess.make(process.execPath, ["evals/cli.ts", ...args]));
+
       const listed = yield* run("--list");
 
       expect<number>(listed.exitCode).toBe(0);

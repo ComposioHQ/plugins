@@ -35,7 +35,21 @@
         "next": "*"
       },
       { "blankLine": "always", "prev": { "selector": "BlockStatement > VariableDeclaration[kind='const']" }, "next": "*" },
-      { "blankLine": "never", "prev": { "selector": "BlockStatement > VariableDeclaration[kind='const']" }, "next": "const" }
+      { "blankLine": "never", "prev": { "selector": "BlockStatement > VariableDeclaration[kind='const']" }, "next": "const" },
+      {
+        "blankLine": "always",
+        "prev": "*",
+        "next": {
+          "selector": "BlockStatement > VariableDeclaration[kind='const']:has(> VariableDeclarator[init.type=/^(ArrowFunctionExpression|FunctionExpression)$/])"
+        }
+      },
+      {
+        "blankLine": "always",
+        "prev": {
+          "selector": "BlockStatement > VariableDeclaration[kind='const']:has(> VariableDeclarator[init.type=/^(ArrowFunctionExpression|FunctionExpression)$/])"
+        },
+        "next": "*"
+      }
     ]
   },
   "overrides": [

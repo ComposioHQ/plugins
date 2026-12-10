@@ -60,6 +60,7 @@ export const installAndList = (host: Harness, source: string, cell: Cell, search
         }),
         "45 seconds",
       );
+
     const reported = (yield* runHost(["--version"])).trim();
     const { [host.binary]: expected } = yield* readLockedToolVersions(root, [host.binary]);
 

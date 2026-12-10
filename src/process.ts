@@ -13,6 +13,7 @@ export const capture = (command: ChildProcess.Command, maxBytes = Infinity) =>
   Effect.scoped(
     Effect.gen(function* () {
       const child = yield* command;
+
       const collect = (stream: typeof child.stdout) =>
         stream.pipe(
           Stream.runFoldEffect(

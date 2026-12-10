@@ -66,6 +66,7 @@ const readConfig = (root: string) =>
     }
 
     const canonicalRoot = yield* fs.realPath(root);
+
     const isOutside = (parent: string, target: string) => {
       const rel = path.relative(parent, target);
 

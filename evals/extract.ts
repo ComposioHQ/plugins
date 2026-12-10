@@ -12,6 +12,7 @@ export const extract = (root: string, dest: string, ref?: string) =>
       if (!ref) return yield* buildReleaseTree(root, dest);
 
       const fs = yield* FileSystem.FileSystem;
+
       const git = (args: ReadonlyArray<string>) =>
         Effect.gen(function* () {
           const result = yield* capture(ChildProcess.make("git", ["-C", root, ...args]), 64 * 1024 * 1024);
@@ -21,6 +22,7 @@ export const extract = (root: string, dest: string, ref?: string) =>
 
           return result.stdout;
         });
+
       const sha = (yield* git(["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"])).toString().trim();
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "plugin-ref-" });
       const archive = yield* git(["archive", sha]);
@@ -43,6 +45,7 @@ export const hashTree = (root: string) =>
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const hash = createHash("sha256");
+
     const walk = (directory: string): Effect.Effect<void, PlatformError.PlatformError> =>
       Effect.gen(function* () {
         const names = yield* fs.readDirectory(path.join(root, directory));

@@ -95,6 +95,7 @@ function constructedErrors(
   names: EffectModuleNames,
 ): readonly (ESTree.NewExpression | ESTree.CallExpression)[] {
   const found: (ESTree.NewExpression | ESTree.CallExpression)[] = [];
+
   const consider = (node: ESTree.Node) => {
     const expression = unwrapNode(node);
 

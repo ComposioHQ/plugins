@@ -42,6 +42,7 @@ test("the repository config scopes runner rules and checks statement spacing", (
             rules: output.diagnostics.map(({ code }) => code),
           };
         });
+
       const effectSource = `
         import { Context, Effect } from "effect";
 
@@ -107,14 +108,17 @@ test("the repository config scopes runner rules and checks statement spacing", (
           const label = enabled ? "ready" : "pending";
 
           const response = format("Status %s", label);
-          return response;
+          const getResponse = () => response;
+          const describe = function () { return getResponse(); };
+          const result = describe();
+          return result;
         }
       `;
       const spacingRule = "stylistic(padding-line-between-statements)";
+      const spacingDiagnostics = yield* lint("src/spacing-fixture.ts", spacingSource);
 
-      expect(yield* lint("src/spacing-fixture.ts", spacingSource)).toEqual({
-        status: 1,
-        rules: [spacingRule, spacingRule, spacingRule],
-      });
+      expect(spacingDiagnostics.status).toBe(1);
+      expect(spacingDiagnostics.rules).toHaveLength(6);
+      expect(spacingDiagnostics.rules.every((code) => code === spacingRule)).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   ));

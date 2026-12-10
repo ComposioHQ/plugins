@@ -13,6 +13,7 @@ test("an arm uses the skill committed at its ref and rejects pre-plugin history"
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: "eval-arm-" });
       const repo = path.join(dir, "repo");
+
       const git = (...args: string[]) =>
         spawner.exitCode(
           ChildProcess.make(
