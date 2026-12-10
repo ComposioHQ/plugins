@@ -1,11 +1,11 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
 import { Effect, FileSystem, Path } from "effect";
-import { describe, expect, it } from "@voila.dev/effect-bun-test";
+import { expect, layer } from "@voila.dev/effect-bun-test";
 import { buildSkillBundles } from "../scripts/build-skill-bundles";
 import { runCommand } from "../scripts/lib/command";
 
-describe("buildSkillBundles", () => {
-  it.live(
+layer(BunServices.layer, { excludeTestServices: true })("buildSkillBundles", (it) => {
+  it.effect(
     "builds default control bundle with valid sha256 and manifest.json",
     Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -43,10 +43,10 @@ describe("buildSkillBundles", () => {
       const written = JSON.parse(yield* fs.readFileString(join(outDir, "manifest.json")));
 
       expect(written).toEqual(manifest);
-    }, Effect.provide(BunServices.layer)),
+    }),
   );
 
-  it.live(
+  it.effect(
     "applies variant overlay without copying staging into a bundle built inside the skill",
     Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -94,10 +94,10 @@ describe("buildSkillBundles", () => {
       expect(unzip.exitCode).toBe(0);
       expect(yield* fs.readFileString(join(extracted, "composio", "SKILL.md"))).toContain("# Variant body");
       expect(yield* fs.exists(join(extracted, "composio", "references", "cli.md"))).toBe(true);
-    }, Effect.provide(BunServices.layer)),
+    }),
   );
 
-  it.live(
+  it.effect(
     "rejects overlay path escaping the repo root",
     Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -129,10 +129,10 @@ describe("buildSkillBundles", () => {
       );
 
       expect(error.message).toContain("existing directory inside the repo");
-    }, Effect.provide(BunServices.layer)),
+    }),
   );
 
-  it.live(
+  it.effect(
     "rejects inherited Object prototype keys as defaultVariant and invalid overlay frontmatter",
     Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -181,6 +181,6 @@ describe("buildSkillBundles", () => {
       );
 
       expect(lintError.message).toContain("failed skill lint");
-    }, Effect.provide(BunServices.layer)),
+    }),
   );
 });

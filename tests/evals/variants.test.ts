@@ -1,79 +1,81 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
-import { expect, it } from "@voila.dev/effect-bun-test";
+import { expect, layer } from "@voila.dev/effect-bun-test";
 import { Effect, FileSystem, Path } from "effect";
 import { applyNamedVariant, applyVariant, decodeVariant } from "../../evals/extract";
 import { buildSkillBundles } from "../../scripts/build-skill-bundles";
 import { runCommand } from "../../scripts/lib/command";
 
-it.live(
-  "a variant edits only the copied description",
-  Effect.fnUntraced(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "variant-" });
-    const source = yield* fs.readFileString("skills/composio/SKILL.md");
+layer(BunServices.layer, { excludeTestServices: true })((it) => {
+  it.effect(
+    "a variant edits only the copied description",
+    Effect.fnUntraced(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "variant-" });
+      const source = yield* fs.readFileString("skills/composio/SKILL.md");
 
-    yield* fs.copy("skills", path.join(dir, "skills"));
-    const variant = yield* decodeVariant('{"skill":"composio","description":"Test description."}');
+      yield* fs.copy("skills", path.join(dir, "skills"));
+      const variant = yield* decodeVariant('{"skill":"composio","description":"Test description."}');
 
-    yield* applyVariant(dir, variant);
-    const installed = yield* fs.readFileString(path.join(dir, "skills/composio/SKILL.md"));
+      yield* applyVariant(dir, variant);
+      const installed = yield* fs.readFileString(path.join(dir, "skills/composio/SKILL.md"));
 
-    expect(Bun.YAML.parse(installed.split("---")[1])).toHaveProperty("description", "Test description.");
-    expect(yield* fs.readFileString("skills/composio/SKILL.md")).toBe(source);
-    expect(installed.split("\n---\n")[1]).toBe(source.split("\n---\n")[1]);
-    const absent = yield* decodeVariant('{"skill":"absent","description":"Test."}');
-    const error = yield* Effect.flip(applyVariant(dir, absent));
+      expect(Bun.YAML.parse(installed.split("---")[1])).toHaveProperty("description", "Test description.");
+      expect(yield* fs.readFileString("skills/composio/SKILL.md")).toBe(source);
+      expect(installed.split("\n---\n")[1]).toBe(source.split("\n---\n")[1]);
+      const absent = yield* decodeVariant('{"skill":"absent","description":"Test."}');
+      const error = yield* Effect.flip(applyVariant(dir, absent));
 
-    expect(String(error)).toContain("absent");
-  }, Effect.provide(BunServices.layer)),
-);
+      expect(String(error)).toContain("absent");
+    }),
+  );
 
-it.live(
-  "the zero-weight experiment bundles the same skill and references the local eval uses",
-  Effect.fnUntraced(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = path.resolve(import.meta.dir, "../..");
-    const outDir = yield* fs.makeTempDirectoryScoped({ prefix: "phase-3-bundles-" });
-    const evalTree = yield* fs.makeTempDirectoryScoped({ prefix: "phase-3-overlay-" });
-    const manifest = yield* buildSkillBundles({
-      root,
-      outDir,
-      commit: "0123456789abcdef",
-      baseDownloadUrl: "https://example.com/bundles",
-    });
-    const control = manifest.variants.control;
-    const experiment = manifest.variants["prefer-composio"];
+  it.effect(
+    "the zero-weight experiment bundles the same skill and references the local eval uses",
+    Effect.fnUntraced(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = path.resolve(import.meta.dir, "../..");
+      const outDir = yield* fs.makeTempDirectoryScoped({ prefix: "phase-3-bundles-" });
+      const evalTree = yield* fs.makeTempDirectoryScoped({ prefix: "phase-3-overlay-" });
+      const manifest = yield* buildSkillBundles({
+        root,
+        outDir,
+        commit: "0123456789abcdef",
+        baseDownloadUrl: "https://example.com/bundles",
+      });
+      const control = manifest.variants.control;
+      const experiment = manifest.variants["prefer-composio"];
 
-    expect(manifest.defaultVariant).toBe("control");
-    expect(control.weight).toBe(100);
-    expect(experiment.weight).toBe(0);
-    expect(experiment.sha256).not.toBe(control.sha256);
+      expect(manifest.defaultVariant).toBe("control");
+      expect(control.weight).toBe(100);
+      expect(experiment.weight).toBe(0);
+      expect(experiment.sha256).not.toBe(control.sha256);
 
-    yield* fs.copy(path.join(root, "skills"), path.join(evalTree, "skills"));
-    yield* applyNamedVariant(root, evalTree, "prefer-composio");
+      yield* fs.copy(path.join(root, "skills"), path.join(evalTree, "skills"));
+      yield* applyNamedVariant(root, evalTree, "prefer-composio");
 
-    for (const variant of ["control", "prefer-composio"]) {
-      const zip = path.join(outDir, `composio-skill-${variant}-0123456.zip`);
-      const filename = "composio/SKILL.md";
-      const expectedRoot = variant === "control" ? root : evalTree;
-      const packaged = yield* runCommand("unzip", ["-p", zip, filename]);
-
-      expect(packaged.exitCode).toBe(0);
-      expect(packaged.stdout).toBe(yield* fs.readFileString(path.join(expectedRoot, "skills", filename)));
-
-      for (const reference of ["cli.md", "mcp.md"]) {
-        const filename = "composio/references/" + reference;
+      for (const variant of ["control", "prefer-composio"]) {
+        const zip = path.join(outDir, `composio-skill-${variant}-0123456.zip`);
+        const filename = "composio/SKILL.md";
+        const expectedRoot = variant === "control" ? root : evalTree;
         const packaged = yield* runCommand("unzip", ["-p", zip, filename]);
 
         expect(packaged.exitCode).toBe(0);
-        expect(packaged.stdout).toBe(yield* fs.readFileString(path.join(root, "skills", filename)));
+        expect(packaged.stdout).toBe(yield* fs.readFileString(path.join(expectedRoot, "skills", filename)));
+
+        for (const reference of ["cli.md", "mcp.md"]) {
+          const filename = "composio/references/" + reference;
+          const packaged = yield* runCommand("unzip", ["-p", zip, filename]);
+
+          expect(packaged.exitCode).toBe(0);
+          expect(packaged.stdout).toBe(yield* fs.readFileString(path.join(root, "skills", filename)));
+        }
       }
-    }
 
-    const overlay = yield* fs.readFileString(path.join(evalTree, "skills/composio/SKILL.md"));
+      const overlay = yield* fs.readFileString(path.join(evalTree, "skills/composio/SKILL.md"));
 
-    expect(overlay).toBe(yield* fs.readFileString(path.join(root, "experiments/prefer-composio/SKILL.md")));
-  }, Effect.provide(BunServices.layer)),
-);
+      expect(overlay).toBe(yield* fs.readFileString(path.join(root, "experiments/prefer-composio/SKILL.md")));
+    }),
+  );
+});

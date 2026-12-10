@@ -1,5 +1,5 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
-import { expect, it } from "@voila.dev/effect-bun-test";
+import { expect, layer } from "@voila.dev/effect-bun-test";
 import { Effect, FileSystem, Path } from "effect";
 import { runScript } from "./command";
 
@@ -22,71 +22,73 @@ const fixture = Effect.fnUntraced(function* () {
   return { run, write, lint, readEntry: fs.readFileString(path.join(root, "skills/demo/SKILL.md")) };
 });
 
-it.live(
-  "scaffolds a usable skill and preserves an existing one",
-  Effect.fnUntraced(function* () {
-    const { run, write, readEntry } = yield* fixture();
+layer(BunServices.layer, { excludeTestServices: true })((it) => {
+  it.effect(
+    "scaffolds a usable skill and preserves an existing one",
+    Effect.fnUntraced(function* () {
+      const { run, write, readEntry } = yield* fixture();
 
-    expect((yield* run("new-skill", "sample")).exitCode).toBe(0);
-    yield* write("SKILL.md", entry);
-    expect((yield* run("lint")).exitCode).toBe(0);
-    expect((yield* run("new-skill", "demo")).exitCode).toBe(1);
-    expect(yield* readEntry).toBe(entry);
-  }, Effect.provide(BunServices.layer)),
-);
+      expect((yield* run("new-skill", "sample")).exitCode).toBe(0);
+      yield* write("SKILL.md", entry);
+      expect((yield* run("lint")).exitCode).toBe(0);
+      expect((yield* run("new-skill", "demo")).exitCode).toBe(1);
+      expect(yield* readEntry).toBe(entry);
+    }),
+  );
 
-it.live(
-  "rejects names that escape the skills directory",
-  Effect.fnUntraced(function* () {
-    const { run } = yield* fixture();
+  it.effect(
+    "rejects names that escape the skills directory",
+    Effect.fnUntraced(function* () {
+      const { run } = yield* fixture();
 
-    expect((yield* run("new-skill", "../another")).exitCode).toBe(1);
-  }, Effect.provide(BunServices.layer)),
-);
+      expect((yield* run("new-skill", "../another")).exitCode).toBe(1);
+    }),
+  );
 
-it.live(
-  "names unexpected frontmatter fields",
-  Effect.fnUntraced(function* () {
-    const { lint } = yield* fixture();
-    const result = yield* lint(entry.replace("description:", "model: auto\ndescription:"));
+  it.effect(
+    "names unexpected frontmatter fields",
+    Effect.fnUntraced(function* () {
+      const { lint } = yield* fixture();
+      const result = yield* lint(entry.replace("description:", "model: auto\ndescription:"));
 
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("model");
-  }, Effect.provide(BunServices.layer)),
-);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("model");
+    }),
+  );
 
-it.live(
-  "reports the UTF-8 size of an oversized entry",
-  Effect.fnUntraced(function* () {
-    const { lint } = yield* fixture();
-    const content = entry + "é".repeat(4_100);
-    const result = yield* lint(content);
+  it.effect(
+    "reports the UTF-8 size of an oversized entry",
+    Effect.fnUntraced(function* () {
+      const { lint } = yield* fixture();
+      const content = entry + "é".repeat(4_100);
+      const result = yield* lint(content);
 
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain(String(new TextEncoder().encode(content).length));
-  }, Effect.provide(BunServices.layer)),
-);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(String(new TextEncoder().encode(content).length));
+    }),
+  );
 
-it.live(
-  "reports references outside the skill, including reference-style links",
-  Effect.fnUntraced(function* () {
-    const { lint } = yield* fixture();
-    const result = yield* lint(entry + "See [usage][guide].\n\n[guide]: ../shared.md\n");
+  it.effect(
+    "reports references outside the skill, including reference-style links",
+    Effect.fnUntraced(function* () {
+      const { lint } = yield* fixture();
+      const result = yield* lint(entry + "See [usage][guide].\n\n[guide]: ../shared.md\n");
 
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("../shared.md");
-  }, Effect.provide(BunServices.layer)),
-);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("../shared.md");
+    }),
+  );
 
-it.live(
-  "reports harness-specific variables in bundled guidance",
-  Effect.fnUntraced(function* () {
-    const { write, lint } = yield* fixture();
+  it.effect(
+    "reports harness-specific variables in bundled guidance",
+    Effect.fnUntraced(function* () {
+      const { write, lint } = yield* fixture();
 
-    yield* write("usage.md", "Read files from CLAUDE_PLUGIN_ROOT.");
-    const result = yield* lint(entry + "See [usage](usage.md).");
+      yield* write("usage.md", "Read files from CLAUDE_PLUGIN_ROOT.");
+      const result = yield* lint(entry + "See [usage](usage.md).");
 
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("CLAUDE_PLUGIN_ROOT");
-  }, Effect.provide(BunServices.layer)),
-);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("CLAUDE_PLUGIN_ROOT");
+    }),
+  );
+});
