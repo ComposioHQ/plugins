@@ -30,7 +30,7 @@ describe("buildSkillBundles", () => {
         expect(manifest.schemaVersion).toBe(1);
         expect(manifest.commit).toBe(commit);
         expect(manifest.defaultVariant).toBe("control");
-        expect(Object.keys(manifest.variants)).toEqual(["control"]);
+        expect(Object.keys(manifest.variants)).toEqual(["control", "prefer-composio"]);
 
         const control = manifest.variants.control;
 

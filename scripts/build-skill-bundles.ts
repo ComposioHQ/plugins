@@ -45,7 +45,7 @@ export const skillManifest = Schema.fromJsonString(
 );
 type SkillManifestVariant = (typeof skillManifest.Type.variants)[string];
 
-const readConfig = (root: string) =>
+export const readSkillExperiments = (root: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -117,7 +117,7 @@ export const buildSkillBundles = (options: {
     const pkg = yield* Schema.decodeUnknownEffect(packageVersion)(
       yield* fs.readFileString(path.join(root, "package.json")),
     );
-    const config = yield* readConfig(root);
+    const config = yield* readSkillExperiments(root);
 
     if (!/^[a-f0-9]{7,}$/i.test(options.commit)) {
       return yield* new InvalidSkillBundle({ message: `Invalid commit SHA: ${options.commit}` });
