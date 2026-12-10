@@ -1,4 +1,4 @@
-import { Config, Effect, Option, Path, Stream } from "effect";
+import { Config, Effect, Path, Stream } from "effect";
 import { ChildProcess } from "effect/process";
 import { capture } from "../process";
 import type { Cell } from "./cell";
@@ -24,20 +24,17 @@ export const installAndList = (host: Harness, source: string, cell: Cell, search
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const root = path.resolve(import.meta.dir, "../..");
-    const hostPath = searchPath === undefined ? yield* Config.option(Config.String("PATH")) : Option.some(searchPath);
-    let binary = Bun.which(host.binary, { PATH: Option.getOrUndefined(hostPath) });
-    if (searchPath === undefined) {
-      // Resolve mise shims before moving the child into its isolated working directory.
-      const mise = Bun.which("mise", { PATH: Option.getOrUndefined(hostPath) });
-      if (mise) {
-        const resolved = yield* run(ChildProcess.make(mise, ["which", host.binary], {
+    const PATH = searchPath ?? (yield* Config.String("PATH").pipe(Config.withDefault("")));
+    // Resolve mise shims before moving the child into its isolated working directory.
+    const mise = Bun.which("mise", { PATH });
+    const shim = mise
+      ? yield* run(ChildProcess.make(mise, ["which", host.binary], {
           cwd: root,
           stdin: "ignore",
           forceKillAfter: "1 second",
-        }), "5 seconds").pipe(Effect.orElseSucceed(() => ""));
-        if (resolved.trim()) binary = resolved.trim();
-      }
-    }
+        }), "5 seconds").pipe(Effect.orElseSucceed(() => ""))
+      : "";
+    const binary = shim.trim() || Bun.which(host.binary, { PATH });
     if (!binary) {
       return { status: "blocked", reason: "host-not-installed", detail: host.binary } satisfies InstallResult;
     }
