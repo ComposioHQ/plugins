@@ -4,12 +4,18 @@ import type { Harness, McpConfig } from "../harness";
 import { mcpUrls, plugin } from "../plugin";
 import { observeRouting } from "./transcript";
 
-const decodeListing = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
-  skills: Schema.Array(Schema.Struct({
-    source: Schema.Struct({ type: Schema.String, plugin_name: Schema.optionalKey(Schema.String) }),
-    name: Schema.String,
-  })),
-})));
+const decodeListing = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      skills: Schema.Array(
+        Schema.Struct({
+          source: Schema.Struct({ type: Schema.String, plugin_name: Schema.optionalKey(Schema.String) }),
+          name: Schema.String,
+        }),
+      ),
+    }),
+  ),
+);
 
 const mcp: McpConfig = { file: ".grok-plugin/servers.json", url: mcpUrls.default };
 
@@ -22,17 +28,20 @@ export const grok: Harness = {
   skills: "skills",
   mcp,
   credentials: ["XAI_API_KEY"],
-  installCommands: source => [["plugin", "install", source, "--trust"]],
-  validationArgs: tree => ["plugin", "validate", tree],
-  headlessArgs: prompt => ["-p", prompt, "--output-format", "streaming-messages-json"],
-  listSkills: ({ run }) => Effect.gen(function* () {
-    const detail = yield* run(["inspect", "--json"]);
-    const { skills } = yield* decodeListing(detail);
-    const names = skills.filter(skill => skill.source.type === "plugin" && skill.source.plugin_name === plugin)
-      .map(skill => skill.name);
-    return { names, detail };
-  }),
-  isInstalledSkill: name => name === plugin,
+  installCommands: (source) => [["plugin", "install", source, "--trust"]],
+  validationArgs: (tree) => ["plugin", "validate", tree],
+  headlessArgs: (prompt) => ["-p", prompt, "--output-format", "streaming-messages-json"],
+  listSkills: ({ run }) =>
+    Effect.gen(function* () {
+      const detail = yield* run(["inspect", "--json"]);
+      const { skills } = yield* decodeListing(detail);
+      const names = skills
+        .filter((skill) => skill.source.type === "plugin" && skill.source.plugin_name === plugin)
+        .map((skill) => skill.name);
+
+      return { names, detail };
+    }),
+  isInstalledSkill: (name) => name === plugin,
   checkManifest(tree, pkg) {
     return checkMarketplacePlugin(tree, this, mcp, pkg.version, stringMarketplacePath);
   },

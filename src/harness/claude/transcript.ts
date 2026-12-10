@@ -7,5 +7,6 @@ const tools = {
 
 export function* observeRouting(stream: string): Generator<Observation> {
   const pendingReads = new Set<string>();
+
   for (const event of events(stream)) yield* observeMessage(event, pendingReads, tools);
 }

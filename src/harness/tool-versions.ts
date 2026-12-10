@@ -25,8 +25,13 @@ export const readLockedToolVersions = <const Binary extends string>(root: string
     });
     const { tools } = yield* Schema.decodeUnknownEffect(Lockfile)(lock);
     const missing = binaries.filter((binary) => !Object.hasOwn(tools, binary));
+
     if (missing.length) {
-      return yield* new MissingToolVersion({ message: "Missing lockfile entry for " + missing.join(", "), binaries: missing });
+      return yield* new MissingToolVersion({
+        message: "Missing lockfile entry for " + missing.join(", "),
+        binaries: missing,
+      });
     }
+
     return Object.fromEntries(binaries.map((binary) => [binary, tools[binary][0].version])) as Record<Binary, string>;
   });

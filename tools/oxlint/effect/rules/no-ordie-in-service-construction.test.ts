@@ -1,24 +1,23 @@
-import { RuleTester } from 'oxlint/plugins-dev';
+import { RuleTester } from "oxlint/plugins-dev";
 
-import { noOrDieInServiceConstructionRule } from './no-ordie-in-service-construction.ts';
+import { noOrDieInServiceConstructionRule } from "./no-ordie-in-service-construction.ts";
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'ts' } } });
+const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
 const imports = `
 	import * as Context from "effect/Context";
 	import * as Effect from "effect/Effect";
 	import * as Layer from "effect/Layer";
 `;
-const constructionOrDie = { messageId: 'constructionOrDie', data: { member: 'orDie' } };
+const constructionOrDie = { messageId: "constructionOrDie", data: { member: "orDie" } };
 const constructionOptions = `{
   make: Effect.gen(function* () {
     const token = yield* load.pipe(Effect.orDie);
     return { token };
   }),
 }`;
-const serviceCall = (options: string) =>
-  `Context.Service<Client, ClientShape>()("Client", ${options})`;
+const serviceCall = (options: string) => `Context.Service<Client, ClientShape>()("Client", ${options})`;
 
-tester.run('anti-slop-effect/no-ordie-in-service-construction', noOrDieInServiceConstructionRule, {
+tester.run("anti-slop-effect/no-ordie-in-service-construction", noOrDieInServiceConstructionRule, {
   valid: [
     `import { Layer } from "effect";
      function build(Layer: OtherLibrary) { return live.pipe(Layer.orDie); }`,
@@ -86,7 +85,7 @@ tester.run('anti-slop-effect/no-ordie-in-service-construction', noOrDieInService
       }),
     }) {}`,
     {
-      filename: 'store.test.ts',
+      filename: "store.test.ts",
       code: `${imports}
 			const layer = Store.layer.pipe(Layer.orDie);`,
     },
@@ -106,7 +105,7 @@ tester.run('anti-slop-effect/no-ordie-in-service-construction', noOrDieInService
       `(<Constructor>${serviceCall(constructionOptions)})`,
       `(${serviceCall(constructionOptions)} satisfies Constructor)`,
       `(((${serviceCall(`((${constructionOptions} as Options) satisfies Options)`)} as Constructor) satisfies Constructor))`,
-    ].map(extendsExpression => ({
+    ].map((extendsExpression) => ({
       code: `${imports} class Client extends ${extendsExpression} {}`,
       errors: [constructionOrDie],
     })),
@@ -132,7 +131,7 @@ tester.run('anti-slop-effect/no-ordie-in-service-construction', noOrDieInService
           });
         }
         const layer = live.pipe(L.orDie);`,
-      errors: [constructionOrDie, { messageId: 'layerOrDie' }],
+      errors: [constructionOrDie, { messageId: "layerOrDie" }],
     },
     {
       code: `${imports}
@@ -155,7 +154,7 @@ tester.run('anti-slop-effect/no-ordie-in-service-construction', noOrDieInService
 			}) {
 				static readonly layer = Layer.effect(this, this.make);
 			}`,
-      errors: [{ messageId: 'constructionOrDie', data: { member: 'orDieWith' } }],
+      errors: [{ messageId: "constructionOrDie", data: { member: "orDieWith" } }],
     },
     {
       code: `${imports}
@@ -179,7 +178,7 @@ tester.run('anti-slop-effect/no-ordie-in-service-construction', noOrDieInService
     {
       code: `${imports}
 			const logLayer = layerJsonl(path).pipe(Layer.orDie);`,
-      errors: [{ messageId: 'layerOrDie' }],
+      errors: [{ messageId: "layerOrDie" }],
     },
   ],
 });

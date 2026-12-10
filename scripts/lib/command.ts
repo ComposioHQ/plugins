@@ -10,29 +10,37 @@ class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandFailed",
 export const runCommand = (
   command: string,
   args: ReadonlyArray<string>,
-  options?: { cwd?: string; env?: Record<string, string | undefined> }
-) => capture(ChildProcess.make(command, args, {
-  ...options,
-  stdin: "ignore",
-  extendEnv: true,
-  forceKillAfter: "2 seconds",
-})).pipe(Effect.map(({ exitCode, stdout, stderr }) => ({
-  exitCode: Number(exitCode),
-  stdout: stdout.toString("utf8"),
-  stderr: stderr.toString("utf8"),
-})));
+  options?: { cwd?: string; env?: Record<string, string | undefined> },
+) =>
+  capture(
+    ChildProcess.make(command, args, {
+      ...options,
+      stdin: "ignore",
+      extendEnv: true,
+      forceKillAfter: "2 seconds",
+    }),
+  ).pipe(
+    Effect.map(({ exitCode, stdout, stderr }) => ({
+      exitCode: Number(exitCode),
+      stdout: stdout.toString("utf8"),
+      stderr: stderr.toString("utf8"),
+    })),
+  );
 
 export const checkedCommand = (
   command: string,
   args: ReadonlyArray<string>,
-  options?: { cwd?: string; env?: Record<string, string | undefined> }
-) => Effect.gen(function* () {
-  const result = yield* runCommand(command, args, options);
-  if (result.exitCode !== 0) {
-    return yield* new CommandFailed({
-      message: `Command failed (${result.exitCode}): ${[command, ...args].join(" ")}\n${result.stderr.trim()}`,
-      exitCode: result.exitCode,
-    });
-  }
-  return result.stdout.trim();
-});
+  options?: { cwd?: string; env?: Record<string, string | undefined> },
+) =>
+  Effect.gen(function* () {
+    const result = yield* runCommand(command, args, options);
+
+    if (result.exitCode !== 0) {
+      return yield* new CommandFailed({
+        message: `Command failed (${result.exitCode}): ${[command, ...args].join(" ")}\n${result.stderr.trim()}`,
+        exitCode: result.exitCode,
+      });
+    }
+
+    return result.stdout.trim();
+  });

@@ -1,17 +1,17 @@
-import { RuleTester } from 'oxlint/plugins-dev';
+import { RuleTester } from "oxlint/plugins-dev";
 
-import { requireCauseWhenNarrowingRule } from './require-cause-when-narrowing.ts';
+import { requireCauseWhenNarrowingRule } from "./require-cause-when-narrowing.ts";
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'ts' } } });
+const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
 const imports = `
 	import * as Effect from "effect/Effect";
 `;
 const missingCause = (operator: string, error: string) => ({
-  messageId: 'missingCause',
+  messageId: "missingCause",
   data: { operator, error },
 });
 
-tester.run('anti-slop-effect/require-cause-when-narrowing', requireCauseWhenNarrowingRule, {
+tester.run("anti-slop-effect/require-cause-when-narrowing", requireCauseWhenNarrowingRule, {
   valid: [
     // A parameter can shadow an Effect import without referring to Effect.
     `import { Effect } from "effect";
@@ -64,27 +64,27 @@ tester.run('anti-slop-effect/require-cause-when-narrowing', requireCauseWhenNarr
       const sequence = load.pipe(Effect.mapError(() => (record(), new Failed())));
       const failed = load.pipe(Effect.catch(() => Effect.fail(retryable ? new RetryFailed() : new Failed())));`,
       errors: [
-        missingCause('Effect.mapError', 'RetryFailed'),
-        missingCause('Effect.mapError', 'Offline'),
-        missingCause('Effect.mapError', 'Missing'),
-        missingCause('Effect.mapError', 'Failed'),
-        missingCause('Effect.catch', 'RetryFailed'),
+        missingCause("Effect.mapError", "RetryFailed"),
+        missingCause("Effect.mapError", "Offline"),
+        missingCause("Effect.mapError", "Missing"),
+        missingCause("Effect.mapError", "Failed"),
+        missingCause("Effect.catch", "RetryFailed"),
       ],
     },
     {
       code: `import { Effect as Fx } from "effect";
         const result = load.pipe(Fx.mapError(() => new Failed()));`,
-      errors: [missingCause('Effect.mapError', 'Failed')],
+      errors: [missingCause("Effect.mapError", "Failed")],
     },
     {
       code: `${imports}
 			const a = decode(text).pipe(Effect.mapError(() => BadRequest.make({ reason: "Invalid JSON" })));`,
-      errors: [missingCause('Effect.mapError', 'BadRequest')],
+      errors: [missingCause("Effect.mapError", "BadRequest")],
     },
     {
       code: `${imports}
 			const a = Effect.mapError(decode(text), (_error) => new McpDialFailed({ message: "bad frame" }));`,
-      errors: [missingCause('Effect.mapError', 'McpDialFailed')],
+      errors: [missingCause("Effect.mapError", "McpDialFailed")],
     },
     {
       code: `${imports}
@@ -95,17 +95,17 @@ tester.run('anti-slop-effect/require-cause-when-narrowing', requireCauseWhenNarr
 			})));
 			const d = read.pipe(Effect.catchCause(() => { return Effect.fail(Errors.Unavailable.make()); }));`,
       errors: [
-        missingCause('Effect.catch', 'AuthUnavailable'),
-        missingCause('Effect.catchAll', 'Unavailable'),
-        missingCause('Effect.orElse', 'Unavailable'),
-        missingCause('Effect.catchCause', 'Errors.Unavailable'),
+        missingCause("Effect.catch", "AuthUnavailable"),
+        missingCause("Effect.catchAll", "Unavailable"),
+        missingCause("Effect.orElse", "Unavailable"),
+        missingCause("Effect.catchCause", "Errors.Unavailable"),
       ],
     },
     {
       code: `${imports}
 			const a = read.pipe(Effect.tapError(Effect.logError)).pipe(Effect.map(f), Effect.mapError(() => new Failed()));
 			const b = read.pipe(Effect.mapError(() => new Failed()), Effect.tapError(Effect.logError));`,
-      errors: [missingCause('Effect.mapError', 'Failed')],
+      errors: [missingCause("Effect.mapError", "Failed")],
     },
   ],
 });

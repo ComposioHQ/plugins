@@ -2,8 +2,39 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "jsPlugins": [
     { "name": "eslint-js", "specifier": "oxlint-plugin-eslint" },
-    { "name": "composio-effect", "specifier": "./tools/oxlint/effect/index.ts" }
+    { "name": "composio-effect", "specifier": "./tools/oxlint/effect/index.ts" },
+    { "name": "stylistic", "specifier": "@stylistic/eslint-plugin" }
   ],
+  "rules": {
+    "stylistic/no-multiple-empty-lines": ["error", { "max": 1 }],
+    "stylistic/padding-line-between-statements": [
+      "error",
+      { "blankLine": "always", "prev": "import", "next": "*" },
+      { "blankLine": "any", "prev": "import", "next": "import" },
+      {
+        "blankLine": "always",
+        "prev": "*",
+        "next": [
+          "if", "for", "while", "do", "switch", "try", "function",
+          {
+            "selector": ":matches(ExportNamedDeclaration, ExportDefaultDeclaration)[declaration.type='FunctionDeclaration']"
+          }
+        ]
+      },
+      {
+        "blankLine": "always",
+        "prev": [
+          "if", "for", "while", "do", "switch", "try", "function",
+          {
+            "selector": ":matches(ExportNamedDeclaration, ExportDefaultDeclaration)[declaration.type='FunctionDeclaration']"
+          }
+        ],
+        "next": "*"
+      },
+      { "blankLine": "always", "prev": { "selector": "BlockStatement > VariableDeclaration[kind='const']" }, "next": "*" },
+      { "blankLine": "never", "prev": { "selector": "BlockStatement > VariableDeclaration[kind='const']" }, "next": "const" }
+    ]
+  },
   "overrides": [
     {
       "files": ["src/**/*.ts", "scripts/**/*.ts", "evals/**/*.ts"],

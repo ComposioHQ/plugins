@@ -4,7 +4,9 @@ The following commands run from a source checkout on the default branch.
 
 ## Local checks
 
-Bun runs the source-checkout development commands and CI tooling. Effect programs use platform services and the Bun entry points provide their implementations. Eval cases live in `evals/scenarios/` as data. Run `bun run typecheck`, `bun run lint:effect-rules`, `bun run test:effect-rules`, and `bun test` after changing runner code.
+Bun runs the source-checkout development commands and CI tooling. Effect programs use platform services and the Bun entry points provide their implementations. Eval cases live in `evals/scenarios/` as data. Run `bun run typecheck`, `bun run lint`, `bun run format:check`, `bun run test:effect-rules`, and `bun test` after changing runner code.
+
+Run `bun run lint --fix` to apply fixable lint rules, including blank lines between statement groups. Run `bun run format` to format the development TypeScript with Oxfmt.
 
 Agent harnesses receive the static release tree. It contains Markdown skills and manifests that declare skill paths and hosted MCP URLs. The published Pi manifest declares only the skill directory.
 

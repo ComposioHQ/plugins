@@ -19,7 +19,8 @@ jobs:
           version: 2026.11.8
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bun run lint:effect-rules
+      - run: bun run lint
+      - run: bun run format:check
       - run: bun run test:effect-rules
       - run: bun test
       - run: bun run check:manifests

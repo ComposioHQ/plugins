@@ -3,6 +3,7 @@ import { hasAuthenticationError } from "../../evals/run";
 
 test("classifies provider authentication errors from diagnostics", () => {
   const result = (data: object) => JSON.stringify({ type: "result", ...data });
+
   expect(
     hasAuthenticationError(
       "",
@@ -22,12 +23,7 @@ test("classifies provider authentication errors from diagnostics", () => {
       }),
     ),
   ).toBe(false);
-  expect(
-    hasAuthenticationError(
-      "",
-      result({ is_error: true, result: "Invalid API key" }),
-    ),
-  ).toBe(true);
+  expect(hasAuthenticationError("", result({ is_error: true, result: "Invalid API key" }))).toBe(true);
   expect(
     hasAuthenticationError(
       "",
