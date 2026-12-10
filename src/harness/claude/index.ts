@@ -1,8 +1,10 @@
 import { Effect } from "effect";
 import { checkMarketplacePlugin, stringMarketplacePath } from "../../manifests/native";
-import type { Harness } from "../harness";
+import type { Harness, McpConfig } from "../harness";
 import { mcpUrls, plugin, qualified } from "../plugin";
 import { observeRouting } from "./transcript";
+
+const mcp: McpConfig = { file: ".claude-plugin/servers.json", url: mcpUrls.claude };
 
 export const claude: Harness = {
   id: "claude",
@@ -12,7 +14,7 @@ export const claude: Harness = {
   manifest: ".claude-plugin/plugin.json",
   marketplaces: [".claude-plugin/marketplace.json"],
   skills: "skills",
-  mcp: { file: ".claude-plugin/servers.json", url: mcpUrls.claude },
+  mcp,
   credentials: ["ANTHROPIC_API_KEY"],
   installCommands: source => [["plugin", "marketplace", "add", source], ["plugin", "install", qualified]],
   validationArgs: tree => ["plugin", "validate", tree, "--strict"],
@@ -24,7 +26,7 @@ export const claude: Harness = {
   }),
   isInstalledSkill: name => name === plugin,
   checkManifest(tree, pkg) {
-    return checkMarketplacePlugin(tree, this, pkg.version, stringMarketplacePath);
+    return checkMarketplacePlugin(tree, this, mcp, pkg.version, stringMarketplacePath);
   },
   observeRouting,
   docsSources: () => [

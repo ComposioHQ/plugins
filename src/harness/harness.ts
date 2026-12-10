@@ -24,12 +24,17 @@ interface SkillListing {
   readonly detail: string;
 }
 
+export interface McpConfig {
+  readonly file: string;
+  readonly url: string;
+}
+
 export interface HarnessManifest {
   readonly id: "claude" | "codex" | "pi" | "antigravity" | "grok";
   readonly manifest: string;
   readonly marketplaces: readonly string[];
   readonly skills: string;
-  readonly mcp: { readonly file: string; readonly url: string } | null;
+  readonly mcp: McpConfig | null;
 }
 
 export interface Harness extends HarnessManifest {

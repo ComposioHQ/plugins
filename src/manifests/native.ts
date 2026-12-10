@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from "effect";
-import type { HarnessManifest } from "../harness/harness";
+import type { HarnessManifest, McpConfig } from "../harness/harness";
 import { marketplace, plugin } from "../harness/plugin";
 import { manifestFields, type ManifestTree } from "./tree";
 
@@ -68,10 +68,10 @@ export const checkPluginManifest = (
 export const checkHostedServer = (
   tree: ManifestTree,
   host: HarnessManifest,
+  mcp: McpConfig,
   serverUrl: (server: McpServer | undefined) => string | undefined,
 ) => Effect.gen(function* () {
-  const { id, mcp } = host;
-  if (!mcp) return;
+  const { id } = host;
   const config = yield* tree.read(mcp.file, id, decodeServers);
   if (Option.isNone(config)) return;
   const servers = config.value.mcpServers ?? {};
@@ -84,14 +84,15 @@ export const checkHostedServer = (
 export const checkMarketplacePlugin = (
   tree: ManifestTree,
   host: HarnessManifest,
+  mcp: McpConfig,
   version: string,
   marketplacePath: MarketplacePath,
 ) => Effect.gen(function* () {
   const manifest = yield* checkPluginManifest(tree, host, version, (data) => data.skills);
-  if (host.mcp && Option.isSome(manifest) && !(yield* tree.pointsTo(manifest.value.mcpServers, host.mcp.file))) {
-    tree.report(`${host.id} ${host.manifest}`, `expected mcpServers to reference ${host.mcp.file}`);
+  if (Option.isSome(manifest) && !(yield* tree.pointsTo(manifest.value.mcpServers, mcp.file))) {
+    tree.report(`${host.id} ${host.manifest}`, `expected mcpServers to reference ${mcp.file}`);
   }
-  yield* checkHostedServer(tree, host, (server) => server?.type === "http" ? server.url : undefined);
+  yield* checkHostedServer(tree, host, mcp, (server) => server?.type === "http" ? server.url : undefined);
 
   for (const file of host.marketplaces) {
     const read = yield* tree.read(file, host.id, decodeMarketplace);
