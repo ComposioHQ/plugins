@@ -1,5 +1,3 @@
-import * as BunRuntime from "@effect/platform-bun/BunRuntime";
-import * as BunServices from "@effect/platform-bun/BunServices";
 import { Console, Effect, FileSystem, Path, Schema, Stdio } from "effect";
 import { harnesses } from "../src/harness/registry";
 import { copyStaticTree } from "./lib/static-tree";
@@ -14,7 +12,7 @@ const releasePackage = Schema.fromJsonString(Schema.Struct({
   description: Schema.optionalKey(Schema.String),
   license: Schema.optionalKey(Schema.String),
   repository: Schema.optionalKey(Schema.Json),
-  pi: Schema.Json,
+  pi: Schema.Struct({ skills: Schema.Array(Schema.String) }),
 }));
 
 export const buildReleaseTree = (source: string, dest: string) => Effect.gen(function* () {
@@ -67,5 +65,7 @@ const main = Effect.gen(function* () {
 });
 
 if (import.meta.main) {
+  const BunRuntime = await import("@effect/platform-bun/BunRuntime");
+  const BunServices = await import("@effect/platform-bun/BunServices");
   BunRuntime.runMain(main.pipe(Effect.provide(BunServices.layer)));
 }

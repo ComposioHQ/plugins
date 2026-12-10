@@ -1,5 +1,3 @@
-import * as BunRuntime from "@effect/platform-bun/BunRuntime";
-import * as BunServices from "@effect/platform-bun/BunServices";
 import { Console, Effect, FileSystem, Path, PlatformError, Result, Schema, Stdio } from "effect";
 import { harnesses, marketplace, plugin } from "../harness/registry";
 
@@ -163,6 +161,8 @@ export const checkManifests = (directory: string) => Effect.gen(function* () {
 });
 
 if (import.meta.main) {
+  const BunRuntime = await import("@effect/platform-bun/BunRuntime");
+  const BunServices = await import("@effect/platform-bun/BunServices");
   const main = Effect.gen(function* () {
     const stdio = yield* Stdio.Stdio;
     const [root = "."] = yield* stdio.args;

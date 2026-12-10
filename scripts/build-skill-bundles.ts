@@ -1,5 +1,3 @@
-import * as BunRuntime from "@effect/platform-bun/BunRuntime";
-import * as BunServices from "@effect/platform-bun/BunServices";
 import { Clock, Console, Effect, FileSystem, Path, Schema, Stdio } from "effect";
 import { parseArgs } from "node:util";
 import { lintSkill } from "../src/authoring/lint";
@@ -187,5 +185,7 @@ const main = Effect.gen(function* () {
 });
 
 if (import.meta.main) {
+  const BunRuntime = await import("@effect/platform-bun/BunRuntime");
+  const BunServices = await import("@effect/platform-bun/BunServices");
   BunRuntime.runMain(main.pipe(Effect.provide(BunServices.layer)));
 }

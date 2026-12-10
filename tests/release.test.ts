@@ -44,8 +44,30 @@ test("built plugin contains each registered input and excludes development files
     for (const entry of ["src", "scripts", "tests", "evals", "tools", ".agents/skills", ".github", "node_modules", ".git"]) {
       expect(yield* fs.exists(path.join(root, entry))).toBe(false);
     }
-    const pkg = yield* fs.readFileString(path.join(root, "package.json"));
-    expect(JSON.parse(pkg)).not.toHaveProperty("devDependencies");
+    const pkg = JSON.parse(yield* fs.readFileString(path.join(root, "package.json")));
+    expect(Object.keys(pkg).sort()).toEqual(["description", "license", "name", "pi", "repository", "version"]);
+    expect(pkg.pi).toEqual({ skills: ["./skills"] });
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer)))
+);
+
+test("release packaging drops Pi extensions and source package scripts", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "composio-release-" });
+    const source = path.join(root, "source");
+    const release = path.join(root, "release");
+    yield* buildReleaseTree(path.join(import.meta.dir, ".."), source);
+    const manifest = path.join(source, "package.json");
+    const original = JSON.parse(yield* fs.readFileString(manifest));
+    yield* fs.writeFileString(manifest, JSON.stringify({
+      ...original,
+      scripts: { prepare: "bun scripts/prepare.ts" },
+      pi: { ...original.pi, extensions: ["./extension.ts"] },
+    }));
+    yield* buildReleaseTree(source, release);
+    expect(JSON.parse(yield* fs.readFileString(path.join(release, "package.json")))).toEqual(original);
+    yield* checkManifests(release);
   }).pipe(Effect.scoped, Effect.provide(BunServices.layer)))
 );
 

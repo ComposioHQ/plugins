@@ -1,5 +1,3 @@
-import * as BunRuntime from "@effect/platform-bun/BunRuntime";
-import * as BunServices from "@effect/platform-bun/BunServices";
 import { Console, Effect, FileSystem, Path, Schema, Stdio } from "effect";
 
 const SkillName = Schema.String.check(
@@ -47,6 +45,8 @@ const main = Effect.gen(function* () {
 });
 
 if (import.meta.main) {
+  const BunRuntime = await import("@effect/platform-bun/BunRuntime");
+  const BunServices = await import("@effect/platform-bun/BunServices");
   BunRuntime.runMain(main.pipe(
     Effect.tapError((error) => Console.error(error.message)),
     Effect.provide(BunServices.layer),

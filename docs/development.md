@@ -4,7 +4,9 @@ The following commands run from a source checkout on the default branch.
 
 ## Local checks
 
-The plugin and skill definitions are static. Development runners use Effect v4, and eval cases live in `evals/scenarios/` as data. Run `bun run typecheck`, `bun run lint:effect-rules`, `bun run test:effect-rules`, and `bun test` after changing runner code.
+Bun runs the source-checkout development commands and CI tooling. Effect programs use platform services and the Bun entry points provide their implementations. Eval cases live in `evals/scenarios/` as data. Run `bun run typecheck`, `bun run lint:effect-rules`, `bun run test:effect-rules`, and `bun test` after changing runner code.
+
+Agent harnesses receive the static release tree. It contains Markdown skills and manifests that declare skill paths and hosted MCP URLs. The published Pi manifest declares only the skill directory.
 
 Run `mise install` and `bun install --frozen-lockfile`. Use `bun run verify:install` to install the release tree in a fresh home for each harness and check that it lists the Composio skill. This check makes zero model calls. See [Authoring skills](https://github.com/ComposioHQ/plugins/blob/main/docs/authoring.md) to add or change a skill.
 
