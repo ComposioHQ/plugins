@@ -1,11 +1,21 @@
+import { Option, Schema } from "effect";
 import type { Harness } from "../../src/harness/registry";
 
 type Row = Record<string, unknown>;
 type Observation = "load" | "mcp";
 
-function object(value: unknown): Row {
+export function object(value: unknown): Row {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Row : {};
 }
+const decodeEvent = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)));
+
+export function* events(stream: string): Generator<Row> {
+  for (const line of stream.split("\n")) {
+    const event = decodeEvent(line);
+    if (Option.isSome(event)) yield event.value;
+  }
+}
+
 function skillPath(value: unknown) {
   return typeof value === "string" && /(?:^|\/)skills\/composio\/SKILL\.md$/.test(value);
 }
@@ -30,10 +40,7 @@ function codexRead(item: Row) {
 export function* observations(host: Harness["id"], stream: string): Generator<Observation> {
   const loads = new Set<string>();
   const attempts = new Set<unknown>();
-  for (const line of stream.split("\n")) {
-    let event: Row;
-    try { event = object(JSON.parse(line)); } catch { continue; }
-
+  for (const event of events(stream)) {
     if (host === "codex") {
       const item = object(event.item);
       if (event.type === "item.completed" && codexRead(item)) yield "load";

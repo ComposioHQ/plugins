@@ -1,0 +1,56 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": [
+    { "name": "eslint-js", "specifier": "oxlint-plugin-eslint" },
+    { "name": "composio-effect", "specifier": "./tools/oxlint/effect/index.ts" }
+  ],
+  "overrides": [
+    {
+      "files": ["src/**/*.ts", "scripts/**/*.ts", "evals/**/*.ts"],
+      "rules": {
+        "composio-effect/require-cause-when-narrowing": "error",
+        "composio-effect/no-ordie-in-service-construction": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "fs", "message": "Use FileSystem from effect/FileSystem instead." },
+              { "name": "node:fs", "message": "Use FileSystem from effect/FileSystem instead." },
+              { "name": "child_process", "message": "Use ChildProcess from effect/process instead." },
+              { "name": "node:child_process", "message": "Use ChildProcess from effect/process instead." },
+              { "name": "path", "message": "Use Path from effect/Path instead." },
+              { "name": "node:path", "message": "Use Path from effect/Path instead." },
+              { "name": "@effect/platform-bun", "message": "Import the module by subpath, e.g. @effect/platform-bun/BunFileSystem." }
+            ],
+            "patterns": [
+              { "group": ["fs/*", "node:fs/*"], "message": "Use FileSystem from effect/FileSystem instead." }
+            ]
+          }
+        ],
+        "eslint-js/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "TryStatement",
+            "message": "Use Effect.try, Effect.tryPromise, or typed Effect error recovery instead of try/catch."
+          },
+          {
+            "selector": "MemberExpression[object.name='process'][property.name=/^(env|argv)$/]",
+            "message": "Read environment variables through effect/Config and arguments through Stdio."
+          },
+          {
+            "selector": "MemberExpression[object.name='process'][computed=true][property.value=/^(env|argv)$/]",
+            "message": "Read environment variables through effect/Config and arguments through Stdio."
+          },
+          {
+            "selector": ":matches(VariableDeclarator[init.name='process'], AssignmentExpression[right.name='process'], AssignmentPattern[right.name='process']) > ObjectPattern > Property:matches([key.name=/^(env|argv)$/], [key.value=/^(env|argv)$/])",
+            "message": "Read environment variables through effect/Config and arguments through Stdio."
+          },
+          {
+            "selector": "MemberExpression[object.name='Bun'][property.name=/^(env|argv)$/]",
+            "message": "Read environment variables through effect/Config and arguments through Stdio."
+          }
+        ]
+      }
+    }
+  ]
+}

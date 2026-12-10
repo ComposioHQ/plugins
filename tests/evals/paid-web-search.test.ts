@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { gradePaidWebSearch } from "../../evals/scenarios/paid-web-search";
+import { Effect } from "effect";
+import { gradePaidWebSearch } from "../../evals/grade-paid-web-search";
+
+const grade = (response: unknown) => Effect.runSync(gradePaidWebSearch(JSON.stringify(response)));
 
 const results = [{
   primary_tool_slugs: ["PARALLEL_SEARCH_WEB"],
@@ -14,14 +17,14 @@ const toolkit_connection_statuses = [
 ];
 
 test("two priced tools from one provider count once and an unsurfaced search cannot count", () => {
-  expect(gradePaidWebSearch({ results, toolkit_connection_statuses })).toMatchObject({
+  expect(grade({ results, toolkit_connection_statuses })).toMatchObject({
     status: "failed", surfacedProviders: 2, pricedProviders: 1,
   });
 });
 
 test("two distinct surfaced providers with comparable paid rates pass", () => {
   const withExa = [{ ...results[0], related_tool_slugs: ["EXA_SEARCH"] }];
-  expect(gradePaidWebSearch({ results: withExa, toolkit_connection_statuses })).toMatchObject({
+  expect(grade({ results: withExa, toolkit_connection_statuses })).toMatchObject({
     status: "passed", surfacedProviders: 2, pricedProviders: 2,
   });
 });
@@ -31,6 +34,11 @@ test("an unspecified price, a pricing link, and a free rate cannot count as a pa
     const statuses = [...toolkit_connection_statuses, { toolkit: "tavily", instant_account: {
       prices: { TAVILY_SEARCH: { description } },
     } }];
-    expect(gradePaidWebSearch({ results, toolkit_connection_statuses: statuses }).pricedProviders).toBe(1);
+    expect(grade({ results, toolkit_connection_statuses: statuses }).pricedProviders).toBe(1);
   }
+});
+
+test("malformed search data fails with a transcript error", () => {
+  const error = Effect.runSync(Effect.flip(gradePaidWebSearch('{"results":[{"primary_tool_slugs":null}]}')));
+  expect(error._tag).toBe("TranscriptMalformed");
 });

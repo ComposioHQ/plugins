@@ -1,26 +1,54 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import * as BunRuntime from "@effect/platform-bun/BunRuntime";
+import * as BunServices from "@effect/platform-bun/BunServices";
+import { Console, Effect, FileSystem, Path, Schema, Stdio } from "effect";
 
-export function validName(name: string) {
-  return name.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name);
-}
+const SkillName = Schema.String.check(
+  Schema.isMaxLength(64),
+  Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+);
+export const validName = Schema.is(SkillName);
+
+class SkillScaffoldError extends Schema.TaggedError<SkillScaffoldError>()("SkillScaffoldError", {
+  message: Schema.String,
+  cause: Schema.optionalKey(Schema.Unknown),
+}) {}
+
+const main = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const stdio = yield* Stdio.Stdio;
+  const [name, ...extra] = yield* stdio.args;
+
+  if (!validName(name) || extra.length) {
+    return yield* new SkillScaffoldError({
+      message: "Usage: bun run new:skill <name>. Use up to 64 lowercase letters, digits and single hyphens.",
+    });
+  }
+
+  const directory = path.join("skills", name);
+  yield* fs.makeDirectory("skills", { recursive: true });
+  yield* fs.makeDirectory(directory).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === "AlreadyExists",
+      (cause) => new SkillScaffoldError({
+        message: `${directory} already exists. Choose a new name or edit the existing skill.`,
+        cause,
+      }),
+    ),
+  );
+
+  const entry = path.join(directory, "SKILL.md");
+  yield* fs.writeFileString(
+    entry,
+    `---\nname: ${name}\ndescription: Describe what this skill does and when to use it.\n---\n\n# ${name}\n\nWrite the steps for completing the task here.\n`,
+    { flag: "wx" },
+  );
+  yield* Console.log(`Created ${entry}`);
+});
 
 if (import.meta.main) {
-  const [name, ...extra] = process.argv.slice(2);
-  if (!name || extra.length || !validName(name)) {
-    console.error("Usage: bun run new:skill <name>. Use up to 64 lowercase letters, digits and single hyphens.");
-    process.exit(1);
-  }
-  const directory = join("skills", name);
-  mkdirSync("skills", { recursive: true });
-  try {
-    mkdirSync(directory);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    console.error(`${directory} already exists. Choose a new name or edit the existing skill.`);
-    process.exit(1);
-  }
-  const path = join(directory, "SKILL.md");
-  writeFileSync(path, `---\nname: ${name}\ndescription: Describe what this skill does and when to use it.\n---\n\n# ${name}\n\nWrite the steps for completing the task here.\n`, { flag: "wx" });
-  console.log(`Created ${path}`);
+  BunRuntime.runMain(main.pipe(
+    Effect.tapError((error) => Console.error(error.message)),
+    Effect.provide(BunServices.layer),
+  ), { disableErrorReporting: true });
 }

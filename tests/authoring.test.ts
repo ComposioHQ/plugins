@@ -1,52 +1,74 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import * as BunServices from "@effect/platform-bun/BunServices";
+import { expect, test } from "bun:test";
+import { Effect, FileSystem, Path } from "effect";
+import { runScript } from "./command";
 
-let root: string;
 const entry = "---\nname: demo\ndescription: Find example records.\n---\n";
-function run(command: string, ...args: string[]) {
-  return Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/authoring", command + ".ts"), ...args], { cwd: root });
-}
-function lint(content: string) {
-  writeFileSync(join(root, "skills/demo/SKILL.md"), content);
-  return run("lint");
-}
-beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "skill-authoring-"));
-  mkdirSync(join(root, "skills/demo"), { recursive: true });
-});
-afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-test("scaffolds a usable skill and preserves an existing one", () => {
-  expect(run("new-skill", "sample").exitCode).toBe(0);
-  writeFileSync(join(root, "skills/demo/SKILL.md"), entry);
-  expect(run("lint").exitCode).toBe(0);
-  expect(run("new-skill", "demo").exitCode).toBe(1);
-  expect(readFileSync(join(root, "skills/demo/SKILL.md"), "utf8")).toBe(entry);
+const fixture = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "skill-authoring-" });
+  yield* fs.makeDirectory(path.join(root, "skills/demo"), { recursive: true });
+  const write = (file: string, content: string) => fs.writeFileString(path.join(root, "skills/demo", file), content);
+  const run = (name: string, ...args: string[]) =>
+    runScript(root, path.join(import.meta.dir, "../src/authoring", name + ".ts"), args);
+  const lint = (content: string) => write("SKILL.md", content).pipe(Effect.andThen(run("lint")));
+  return { run, write, lint, readEntry: fs.readFileString(path.join(root, "skills/demo/SKILL.md")) };
 });
-test("rejects names that escape the skills directory", () => {
-  expect(run("new-skill", "../another").exitCode).toBe(1);
-});
-test("names unexpected frontmatter fields", () => {
-  const result = lint(entry.replace("description:", "model: auto\ndescription:"));
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toContain("model");
-});
-test("reports the UTF-8 size of an oversized entry", () => {
-  const content = entry + "é".repeat(4_100);
-  const result = lint(content);
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toContain(String(Buffer.byteLength(content)));
-});
-test("reports references outside the skill, including reference-style links", () => {
-  const result = lint(entry + "See [usage][guide].\n\n[guide]: ../shared.md\n");
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toContain("../shared.md");
-});
-test("reports harness-specific variables in bundled guidance", () => {
-  writeFileSync(join(root, "skills/demo/usage.md"), "Read files from CLAUDE_PLUGIN_ROOT.");
-  const result = lint(entry + "See [usage](usage.md).");
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toContain("CLAUDE_PLUGIN_ROOT");
-});
+
+test("scaffolds a usable skill and preserves an existing one", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { run, write, readEntry } = yield* fixture;
+    expect((yield* run("new-skill", "sample")).exitCode).toBe(0);
+    yield* write("SKILL.md", entry);
+    expect((yield* run("lint")).exitCode).toBe(0);
+    expect((yield* run("new-skill", "demo")).exitCode).toBe(1);
+    expect(yield* readEntry).toBe(entry);
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
+
+test("rejects names that escape the skills directory", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { run } = yield* fixture;
+    expect((yield* run("new-skill", "../another")).exitCode).toBe(1);
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
+
+test("names unexpected frontmatter fields", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { lint } = yield* fixture;
+    const result = yield* lint(entry.replace("description:", "model: auto\ndescription:"));
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("model");
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
+
+test("reports the UTF-8 size of an oversized entry", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { lint } = yield* fixture;
+    const content = entry + "é".repeat(4_100);
+    const result = yield* lint(content);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(String(new TextEncoder().encode(content).length));
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
+
+test("reports references outside the skill, including reference-style links", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { lint } = yield* fixture;
+    const result = yield* lint(entry + "See [usage][guide].\n\n[guide]: ../shared.md\n");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("../shared.md");
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
+
+test("reports harness-specific variables in bundled guidance", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { write, lint } = yield* fixture;
+    yield* write("usage.md", "Read files from CLAUDE_PLUGIN_ROOT.");
+    const result = yield* lint(entry + "See [usage](usage.md).");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("CLAUDE_PLUGIN_ROOT");
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);

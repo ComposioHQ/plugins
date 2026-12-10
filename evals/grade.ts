@@ -1,11 +1,11 @@
+import { Effect } from "effect";
 import type { Harness } from "../src/harness/registry";
+import { EvalCaseFailed } from "./errors";
 import { observations } from "./streams/events";
 
 export type Environment = "cli" | "no-cli";
 
-export function grade(host: Harness["id"], environment: Environment, stream: string, invoked: boolean, timedOut: boolean) {
-  if (timedOut) return false;
-  if (environment === "cli") return invoked;
+function hasTriggerEvidence(host: Harness["id"], stream: string) {
   let loaded = false;
   for (const event of observations(host, stream)) {
     if (event === "load") loaded = true;
@@ -13,6 +13,12 @@ export function grade(host: Harness["id"], environment: Environment, stream: str
   }
   return false;
 }
+
+export const grade = (host: Harness["id"], environment: Environment, stream: string, invoked: boolean) =>
+  Effect.gen(function* () {
+    if (environment === "cli" ? !invoked : !hasTriggerEvidence(host, stream))
+      return yield* new EvalCaseFailed({ message: "no-trigger-evidence" });
+  });
 
 export interface Counts { arm: string; hash?: string; passed: number; completed: number }
 export function summarize(rows: Counts[]) {

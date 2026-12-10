@@ -50,6 +50,8 @@ jobs:
         with:
           version: 2026.11.8
           install_args: bun node
+      - run: bun install --frozen-lockfile --ignore-scripts
+        if: steps.version.outputs.changed == 'true'
       - name: Publish the verified release
         if: steps.version.outputs.changed == 'true'
         env:
