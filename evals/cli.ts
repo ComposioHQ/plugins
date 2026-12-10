@@ -1,7 +1,8 @@
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as BunServices from "@effect/platform-bun/BunServices";
-import { Console, Effect, FileSystem, Path, Result, Schema, Stdio } from "effect";
-import { parseArgs } from "node:util";
+import { Console, Effect, FileSystem, Option, Path, Result, Schema } from "effect";
+import { CliError, Command, Flag } from "effect/cli";
+import pkg from "../package.json";
 import { harnesses } from "../src/harness/registry";
 import { validName } from "../src/authoring/new-skill";
 import { EvalUsageError } from "./errors";
@@ -11,182 +12,190 @@ import { runCell, runPaidWebSearch, type Outcome } from "./run";
 import { loadSuites } from "./suites";
 import paidWebSearch from "./scenarios/paid-web-search.json";
 
-const decodeEnvironment = Schema.decodeUnknownEffect(Schema.optional(Schema.Literals(["cli", "no-cli"])));
-const decodeModel = Schema.decodeUnknownEffect(Schema.optional(Schema.Trimmed.check(Schema.isMinLength(1))));
-
 type Snapshot = { name: string } & (
   | { path: string; hash: string; blocker?: never }
   | { blocker: string; hash?: never }
 );
+
 const snapshotReport = (snapshot: Snapshot): Arm =>
   snapshot.blocker === undefined
     ? { name: snapshot.name, hash: snapshot.hash }
     : { name: snapshot.name, blocker: snapshot.blocker };
 
-const main = Effect.gen(function* () {
-  const stdio = yield* Stdio.Stdio;
-  const args = yield* stdio.args;
-  const { values } = yield* Effect.try({
-    try: () =>
-      parseArgs({
-        args,
-        options: {
-          id: { type: "string" },
-          list: { type: "boolean" },
-          ref: { type: "string", default: "HEAD" },
-          variant: { type: "string" },
-          harness: { type: "string" },
-          env: { type: "string" },
-          model: { type: "string" },
-          repeats: { type: "string" },
-        },
-      }),
-    catch: (cause) => new EvalUsageError({ message: String(cause), cause }),
+const setExitCode = (code: number) =>
+  Effect.sync(() => {
+    process.exitCode = code;
   });
-  const suites = yield* loadSuites;
 
-  if (values.list) {
-    yield* Console.log([...suites.map((suite) => suite.id), paidWebSearch.id].join("\n"));
-    return 0;
-  }
+const evalCommand = Command.make(
+  "eval",
+  {
+    id: Flag.String("id").pipe(Flag.withDescription("Eval suite ID to run"), Flag.optional),
+    list: Flag.Boolean("list").pipe(Flag.withDescription("List available eval suite IDs"), Flag.withDefault(false)),
+    ref: Flag.String("ref").pipe(Flag.withDescription("Git ref for the baseline arm"), Flag.withDefault("HEAD")),
+    variant: Flag.String("variant").pipe(
+      Flag.withDescription("Registered experiment or description variant"),
+      Flag.withSchema(Schema.String.check(Schema.makeFilter(validName))),
+      Flag.optional,
+    ),
+    harness: Flag.Literals(
+      "harness",
+      harnesses.map((host) => host.id),
+    ).pipe(Flag.withDescription("Limit the run to one harness"), Flag.optional),
+    env: Flag.Literals("env", ["cli", "no-cli"]).pipe(
+      Flag.withDescription("Limit the run to cli or no-cli"),
+      Flag.optional,
+    ),
+    model: Flag.String("model").pipe(
+      Flag.withDescription("Model override for Claude or Codex"),
+      Flag.withSchema(Schema.Trimmed.check(Schema.isMinLength(1))),
+      Flag.optional,
+    ),
+    repeats: Flag.Int("repeats").pipe(
+      Flag.withDescription("Override the suite's default repeat count"),
+      Flag.withSchema(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
+      Flag.optional,
+    ),
+  },
+  (options) =>
+    Effect.gen(function* () {
+      const suites = yield* loadSuites;
 
-  if (values.id === paidWebSearch.id) {
-    if (values.env !== undefined || values.model !== undefined)
-      return yield* new EvalUsageError({ message: "--env and --model apply only to trigger suites" });
+      if (options.list) {
+        yield* Console.log([...suites.map((suite) => suite.id), paidWebSearch.id].join("\n"));
+        return;
+      }
 
-    const report = yield* runPaidWebSearch;
+      const selectedId = Option.getOrUndefined(options.id);
 
-    yield* Console.log(JSON.stringify({ id: paidWebSearch.id, query: paidWebSearch.query, ...report }, null, 2));
-    return report.status === "passed" ? 0 : 1;
-  }
+      if (selectedId === paidWebSearch.id) {
+        if (Option.isSome(options.env) || Option.isSome(options.model))
+          return yield* new EvalUsageError({ message: "--env and --model apply only to trigger suites" });
 
-  const suite = suites.find(({ id }) => id === values.id);
+        const report = yield* runPaidWebSearch;
 
-  if (!suite) return yield* new EvalUsageError({ message: "Use --list to choose an eval, then pass --id <id>" });
+        yield* Console.log(JSON.stringify({ id: paidWebSearch.id, query: paidWebSearch.query, ...report }, null, 2));
+        yield* setExitCode(report.status === "passed" ? 0 : 1);
+        return;
+      }
 
-  const selected = harnesses.filter((host) => values.harness === undefined || host.id === values.harness);
+      const suite = suites.find(({ id }) => id === selectedId);
 
-  if (!selected.length) return yield* new EvalUsageError({ message: "Unknown or deferred harness: " + values.harness });
+      if (!suite) return yield* new EvalUsageError({ message: "Use --list to choose an eval, then pass --id <id>" });
 
-  const repeats = Number(values.repeats ?? (suite.id === "composio/triggers" ? "3" : "1"));
+      const harnessId = Option.getOrUndefined(options.harness);
+      const selected = harnesses.filter((host) => harnessId === undefined || host.id === harnessId);
+      const repeats = Option.getOrElse(options.repeats, () => suite.defaultRepeats);
+      const environments = Option.match(options.env, {
+        onNone: () => ["cli", "no-cli"] as const,
+        onSome: (environment) => [environment] as const,
+      });
 
-  if (!Number.isSafeInteger(repeats) || repeats < 1)
-    return yield* new EvalUsageError({ message: "--repeats must be a positive integer" });
+      if (Option.isSome(options.model) && harnessId !== "claude" && harnessId !== "codex")
+        return yield* new EvalUsageError({ message: "--model requires --harness claude or codex" });
 
-  const environment = yield* decodeEnvironment(values.env).pipe(
-    Effect.mapError((cause) => new EvalUsageError({ message: "--env must be cli or no-cli", cause })),
-  );
-  const environments = environment === undefined ? (["cli", "no-cli"] as const) : [environment];
+      const model = Option.getOrUndefined(options.model);
+      const variant = Option.getOrUndefined(options.variant);
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = path.resolve(import.meta.dir, "..");
+      const run = yield* fs.makeTempDirectory({ prefix: "composio-eval-" });
+      const copies = yield* fs.makeTempDirectoryScoped({ directory: run, prefix: "snapshots-" });
+      const workingPath = path.join(copies, "working");
 
-  if (values.model !== undefined && values.harness !== "claude" && values.harness !== "codex")
-    return yield* new EvalUsageError({ message: "--model requires --harness claude or codex" });
+      yield* extract(root, workingPath);
+      const workingHash = yield* hashTree(workingPath);
+      const refPath = path.join(copies, "ref");
+      const ref = yield* extract(root, refPath, options.ref).pipe(
+        Effect.flatMap(() => hashTree(refPath)),
+        Effect.result,
+      );
+      const arms: Snapshot[] = [];
 
-  const model = yield* decodeModel(values.model).pipe(
-    Effect.mapError((cause) => new EvalUsageError({ message: "--model must be non-empty", cause })),
-  );
+      if (Result.isFailure(ref)) {
+        yield* Console.error("Reference " + options.ref + " could not be packaged: " + String(ref.failure));
+        arms.push({ name: "ref", blocker: "arm-install-failed" });
+      } else {
+        arms.push({ name: "ref", path: refPath, hash: ref.success });
+      }
 
-  if (values.variant !== undefined && !validName(values.variant))
-    return yield* new EvalUsageError({ message: "Invalid variant name" });
+      arms.push({ name: "working", path: workingPath, hash: workingHash });
 
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const root = path.resolve(import.meta.dir, "..");
-  const run = yield* fs.makeTempDirectory({ prefix: "composio-eval-" });
-  const copies = yield* fs.makeTempDirectoryScoped({ directory: run, prefix: "snapshots-" });
-  const workingPath = path.join(copies, "working");
+      if (variant !== undefined) {
+        const overlay = path.join(copies, "variant");
 
-  yield* extract(root, workingPath);
-  const workingHash = yield* hashTree(workingPath);
-  const refPath = path.join(copies, "ref");
-  const ref = yield* extract(root, refPath, values.ref).pipe(
-    Effect.flatMap(() => hashTree(refPath)),
-    Effect.result,
-  );
-  const arms: Snapshot[] = [];
+        yield* fs.copy(workingPath, overlay);
+        yield* applyNamedVariant(root, overlay, variant);
+        const hash = yield* hashTree(overlay);
 
-  if (Result.isFailure(ref)) {
-    yield* Console.error("Reference " + values.ref + " could not be packaged: " + String(ref.failure));
-    arms.push({ name: "ref", blocker: "arm-install-failed" });
-  } else {
-    arms.push({ name: "ref", path: refPath, hash: ref.success });
-  }
+        arms.push({ name: "variant/" + variant, path: overlay, hash });
+      }
 
-  arms.push({ name: "working", path: workingPath, hash: workingHash });
+      const rows: Row[] = [];
+      const report = path.join(run, "report.json");
+      const stagedReport = path.join(copies, "report.json");
+      const descriptions = arms.map(snapshotReport);
+      const cells = selected.length * arms.length * environments.length * suite.tasks.length * repeats;
 
-  if (values.variant !== undefined) {
-    const overlay = path.join(copies, "variant");
+      yield* Console.log(`${cells} cells selected. Report ${report}`);
 
-    yield* fs.copy(workingPath, overlay);
-    yield* applyNamedVariant(root, overlay, values.variant);
-    const hash = yield* hashTree(overlay);
+      for (const host of selected) {
+        for (const environment of environments) {
+          for (const task of suite.tasks) {
+            for (let repeat = 1; repeat <= repeats; repeat++) {
+              for (const arm of arms) {
+                let outcome: Outcome;
 
-    arms.push({ name: "variant/" + values.variant, path: overlay, hash });
-  }
+                if (arm.blocker !== undefined) {
+                  outcome = { status: "blocked", reason: arm.blocker };
+                } else {
+                  outcome = yield* runCell(host, arm.path, environment, task, model);
+                }
 
-  const rows: Row[] = [];
-  const report = path.join(run, "report.json");
-  const stagedReport = path.join(copies, "report.json");
-  const descriptions = arms.map(snapshotReport);
-  const cells = selected.length * arms.length * environments.length * suite.tasks.length * repeats;
+                const row: Row = {
+                  task: task.id,
+                  shouldTrigger: task.shouldTrigger,
+                  host: host.id,
+                  environment,
+                  arm: arm.name,
+                  repeat,
+                  ...outcome,
+                };
 
-  yield* Console.log(`${cells} cells selected. Report ${report}`);
-
-  for (const host of selected) {
-    for (const environment of environments) {
-      for (const task of suite.tasks) {
-        for (let repeat = 1; repeat <= repeats; repeat++) {
-          for (const arm of arms) {
-            let outcome: Outcome;
-
-            if (arm.blocker !== undefined) {
-              outcome = { status: "blocked", reason: arm.blocker };
-            } else {
-              outcome = yield* runCell(host, arm.path, environment, task, model);
+                rows.push(row);
+                yield* saveReport(report, stagedReport, {
+                  scenario: suite.id,
+                  ref: options.ref,
+                  model,
+                  repeats,
+                  arms: descriptions,
+                  rows,
+                });
+                yield* reportOutcome(row);
+              }
             }
-
-            const row: Row = {
-              task: task.id,
-              shouldTrigger: task.shouldTrigger,
-              host: host.id,
-              environment,
-              arm: arm.name,
-              repeat,
-              ...outcome,
-            };
-
-            rows.push(row);
-            yield* saveReport(report, stagedReport, {
-              scenario: suite.id,
-              ref: values.ref,
-              model,
-              repeats,
-              arms: descriptions,
-              rows,
-            });
-            yield* reportOutcome(row);
           }
+
+          yield* reportComparison(host.id, environment, descriptions, rows);
         }
       }
 
-      yield* reportComparison(host.id, environment, descriptions, rows);
-    }
-  }
+      if (rows.every((row) => row.status === "blocked")) {
+        yield* setExitCode(2);
+        return;
+      }
 
-  if (rows.every((row) => row.status === "blocked")) return 2;
-
-  return rows.some((row) => row.status === "failed") ? 1 : 0;
-});
+      if (rows.some((row) => row.status === "failed")) yield* setExitCode(1);
+    }),
+);
 
 if (import.meta.main) {
   BunRuntime.runMain(
-    main.pipe(
+    Command.run(evalCommand, { version: pkg.version }).pipe(
       Effect.scoped,
       Effect.provide(BunServices.layer),
-      Effect.catch((error) => Console.error(String(error)).pipe(Effect.as(2))),
-      Effect.tap((code) =>
-        Effect.sync(() => {
-          process.exitCode = code;
-        }),
+      Effect.catch((error) =>
+        (CliError.isCliError(error) ? Effect.void : Console.error(String(error))).pipe(Effect.andThen(setExitCode(2))),
       ),
     ),
   );

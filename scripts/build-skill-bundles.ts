@@ -1,5 +1,6 @@
-import { Clock, Console, Effect, FileSystem, Path, Schema, Stdio } from "effect";
-import { parseArgs } from "node:util";
+import { Clock, Console, Effect, FileSystem, Path, Schema } from "effect";
+import { CliError, Command, Flag } from "effect/cli";
+import pkg from "../package.json";
 import { lintSkill } from "../src/authoring/lint";
 import { checkedCommand } from "./lib/command";
 import { copyStaticTree } from "./lib/static-tree";
@@ -192,41 +193,45 @@ export const buildSkillBundles = (options: {
     return manifest;
   }).pipe(Effect.scoped);
 
-const main = Effect.gen(function* () {
-  const path = yield* Path.Path;
-  const args = yield* (yield* Stdio.Stdio).args;
-  const { values } = yield* Effect.try({
-    try: () =>
-      parseArgs({
-        args: [...args],
-        options: {
-          out: { type: "string" },
-          commit: { type: "string" },
-          "base-url": { type: "string" },
-        },
-      }),
-    catch: (cause) => new InvalidSkillBundle({ message: String(cause), cause }),
-  });
+const buildCommand = Command.make(
+  "build-skill-bundles",
+  {
+    out: Flag.String("out").pipe(Flag.withDescription("Output directory for bundles and manifest.json")),
+    commit: Flag.String("commit").pipe(Flag.withDescription("Git commit SHA to stamp into the manifest")),
+    baseUrl: Flag.String("base-url").pipe(Flag.withDescription("Base download URL for published bundles")),
+  },
+  (options) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const manifest = yield* buildSkillBundles({
+        root: path.resolve(import.meta.dir, ".."),
+        outDir: options.out,
+        commit: options.commit,
+        baseDownloadUrl: options.baseUrl,
+      });
 
-  if (!values.out || !values.commit || !values["base-url"]) {
-    yield* Console.error("Usage: bun run build:skills-manifest --out <dir> --commit <sha> --base-url <url>");
-    process.exitCode = 2;
-    return;
-  }
-
-  const manifest = yield* buildSkillBundles({
-    root: path.resolve(import.meta.dir, ".."),
-    outDir: values.out,
-    commit: values.commit,
-    baseDownloadUrl: values["base-url"],
-  });
-
-  yield* Console.log(`Built ${Object.keys(manifest.variants).length} skill bundle(s) at ${path.resolve(values.out)}`);
-});
+      yield* Console.log(
+        `Built ${Object.keys(manifest.variants).length} skill bundle(s) at ${path.resolve(options.out)}`,
+      );
+    }),
+);
 
 if (import.meta.main) {
   const BunRuntime = await import("@effect/platform-bun/BunRuntime");
   const BunServices = await import("@effect/platform-bun/BunServices");
 
-  BunRuntime.runMain(main.pipe(Effect.provide(BunServices.layer)));
+  BunRuntime.runMain(
+    Command.run(buildCommand, { version: pkg.version }).pipe(
+      Effect.provide(BunServices.layer),
+      Effect.catch((error) =>
+        (CliError.isCliError(error) ? Effect.void : Console.error(String(error))).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              process.exitCode = 2;
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
 }
