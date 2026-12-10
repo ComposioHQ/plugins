@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Effect, FileSystem, Path, Schema, Stream, type PlatformError } from "effect";
 import { ChildProcess } from "effect/process";
 import { buildReleaseTree } from "../scripts/build-release-tree";
-import { readSkillExperiments } from "../scripts/build-skill-bundles";
+import { readSkillExperiments, SkillSource } from "../scripts/build-skill-bundles";
 import { copyStaticTree } from "../scripts/lib/static-tree";
 import { validName } from "../src/authoring/new-skill";
 import { EvalSnapshotError, EvalUsageError } from "./errors";
@@ -115,13 +115,14 @@ export const applyNamedVariant = (root: string, snapshot: string, name: string) 
     const experiments = yield* readSkillExperiments(root);
 
     if (Object.hasOwn(experiments.variants, name)) {
-      const { overlay } = experiments.variants[name];
+      const skillDir = path.join(snapshot, "skills/composio");
 
-      if (overlay !== undefined) {
-        yield* copyStaticTree(path.resolve(root, overlay), path.join(snapshot, "skills/composio"));
-      }
-
-      return;
+      return yield* SkillSource.$match(experiments.variants[name].source, {
+        Base: () => Effect.void,
+        Overlay: ({ path: overlay }) => copyStaticTree(overlay, skillDir),
+        Skill: ({ path: tree }) =>
+          fs.remove(skillDir, { recursive: true }).pipe(Effect.andThen(copyStaticTree(tree, skillDir))),
+      });
     }
 
     const file = path.join(root, "evals/scenarios/composio-triggers/variants", name + ".json");
