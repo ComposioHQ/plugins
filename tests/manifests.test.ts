@@ -70,6 +70,27 @@ test("a missing manifest names the harness and file", () =>
   }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
 );
 
+test("an unreadable manifest reports only its read failure", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { remove, check } = yield* fixture;
+    yield* remove(".claude-plugin/plugin.json");
+    const lines = (yield* check).stderr.split("\n").filter((line) => line.includes(".claude-plugin/plugin.json"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("NotFound");
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
+
+test("an invalid package version skips the harness version comparisons", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { patch, check } = yield* fixture;
+    yield* patch("package.json", { version: "next" });
+    const result = yield* check;
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("pi package.json: expected an x.y.z version");
+    expect(result.stderr).not.toContain("expected version");
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
+
 test("rejects hooks nested in a skill", () =>
   Effect.runPromise(Effect.gen(function* () {
     const { write, check } = yield* fixture;

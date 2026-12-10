@@ -81,7 +81,7 @@ export const codex: Harness = {
   listSkills,
   isInstalledSkill: name => name === `${plugin}:${plugin}`,
   checkManifest(tree, pkg) {
-    return checkMarketplacePlugin(tree, this, pkg?.version, localMarketplacePath);
+    return checkMarketplacePlugin(tree, this, pkg.version, localMarketplacePath);
   },
   observeRouting,
   docsSources: () => [

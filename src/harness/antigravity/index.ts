@@ -30,7 +30,7 @@ export const antigravity: Harness = {
   }),
   isInstalledSkill: name => name === plugin,
   checkManifest(tree, pkg) {
-    return checkPluginManifest(tree, this, pkg?.version, () => this.skills).pipe(
+    return checkPluginManifest(tree, this, pkg.version, () => this.skills).pipe(
       Effect.andThen(checkHostedServer(tree, this, server => server?.serverUrl)),
     );
   },

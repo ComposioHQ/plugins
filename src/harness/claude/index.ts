@@ -24,7 +24,7 @@ export const claude: Harness = {
   }),
   isInstalledSkill: name => name === plugin,
   checkManifest(tree, pkg) {
-    return checkMarketplacePlugin(tree, this, pkg?.version, stringMarketplacePath);
+    return checkMarketplacePlugin(tree, this, pkg.version, stringMarketplacePath);
   },
   observeRouting,
   docsSources: () => [

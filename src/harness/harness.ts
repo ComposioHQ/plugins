@@ -41,7 +41,7 @@ export interface Harness extends HarnessManifest {
   listSkills(session: ListingSession): Effect.Effect<SkillListing, CommandError | Schema.SchemaError, ChildProcessSpawner>;
   isInstalledSkill(name: string): boolean;
   validationArgs?(tree: string): readonly string[];
-  checkManifest(tree: ManifestTree, pkg: PackageManifest | undefined): Effect.Effect<void, PlatformError.PlatformError>;
+  checkManifest(tree: ManifestTree, pkg: PackageManifest): Effect.Effect<void, PlatformError.PlatformError>;
   headlessArgs(prompt: string): readonly string[];
   observeRouting(transcript: string): Iterable<Observation>;
   docsSources(version: string): readonly string[];

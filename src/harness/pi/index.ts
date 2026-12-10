@@ -43,10 +43,10 @@ export const pi: Harness = {
     const { id, manifest, skills } = this;
     return Effect.gen(function* () {
       const location = `${id} ${manifest}`;
-      if (!(yield* tree.hasSharedSkills(pkg?.pi?.skills, skills))) {
+      if (!(yield* tree.hasSharedSkills(pkg.pi?.skills, skills))) {
         tree.report(location, "expected exactly the shared skills/ directory");
       }
-      if (pkg?.hooks !== undefined || pkg?.pi?.extensions !== undefined) {
+      if (pkg.hooks !== undefined || pkg.pi?.extensions !== undefined) {
         tree.report(location, "remove executable hooks or extensions");
       }
     });

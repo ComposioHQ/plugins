@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import type { HarnessManifest } from "../harness/harness";
 import { marketplace, plugin } from "../harness/plugin";
 import { manifestFields, type ManifestTree } from "./tree";
@@ -49,18 +49,20 @@ export const stringMarketplacePath: MarketplacePath = (source) =>
 export const checkPluginManifest = (
   tree: ManifestTree,
   host: HarnessManifest,
-  version: string | undefined,
-  skillPath: (manifest: NativeManifest | undefined) => string | undefined,
+  version: string,
+  skillPath: (manifest: NativeManifest) => string | undefined,
 ) => Effect.gen(function* () {
-  const manifest = yield* tree.read(host.manifest, host.id, decodeNativeManifest);
+  const read = yield* tree.read(host.manifest, host.id, decodeNativeManifest);
+  if (Option.isNone(read)) return read;
+  const manifest = read.value;
   const location = `${host.id} ${host.manifest}`;
-  if (manifest?.name !== plugin) tree.report(location, `expected plugin name ${plugin}`);
-  if (manifest?.version !== version) tree.report(location, `expected version ${version}`);
+  if (manifest.name !== plugin) tree.report(location, `expected plugin name ${plugin}`);
+  if (manifest.version !== version) tree.report(location, `expected version ${version}`);
   if (!(yield* tree.hasSharedSkills([skillPath(manifest)], host.skills))) {
     tree.report(location, "expected exactly the shared skills/ directory");
   }
-  if (manifest?.hooks !== undefined) tree.report(location, "remove executable hooks or extensions");
-  return manifest;
+  if (manifest.hooks !== undefined) tree.report(location, "remove executable hooks or extensions");
+  return read;
 });
 
 export const checkHostedServer = (
@@ -71,9 +73,10 @@ export const checkHostedServer = (
   const { id, mcp } = host;
   if (!mcp) return;
   const config = yield* tree.read(mcp.file, id, decodeServers);
-  const servers = config?.mcpServers;
-  const server = servers?.[plugin];
-  if (serverUrl(server) !== mcp.url || Object.keys(servers ?? {}).length !== 1 || server?.command !== undefined) {
+  if (Option.isNone(config)) return;
+  const servers = config.value.mcpServers ?? {};
+  const server: McpServer | undefined = servers[plugin];
+  if (serverUrl(server) !== mcp.url || Object.keys(servers).length !== 1 || server?.command !== undefined) {
     tree.report(`${id} ${mcp.file}`, `expected the hosted ${plugin} MCP server at ${mcp.url}`);
   }
 });
@@ -81,19 +84,21 @@ export const checkHostedServer = (
 export const checkMarketplacePlugin = (
   tree: ManifestTree,
   host: HarnessManifest,
-  version: string | undefined,
+  version: string,
   marketplacePath: MarketplacePath,
 ) => Effect.gen(function* () {
-  const manifest = yield* checkPluginManifest(tree, host, version, (data) => data?.skills);
-  if (host.mcp && !(yield* tree.pointsTo(manifest?.mcpServers, host.mcp.file))) {
+  const manifest = yield* checkPluginManifest(tree, host, version, (data) => data.skills);
+  if (host.mcp && Option.isSome(manifest) && !(yield* tree.pointsTo(manifest.value.mcpServers, host.mcp.file))) {
     tree.report(`${host.id} ${host.manifest}`, `expected mcpServers to reference ${host.mcp.file}`);
   }
   yield* checkHostedServer(tree, host, (server) => server?.type === "http" ? server.url : undefined);
 
   for (const file of host.marketplaces) {
-    const catalog = yield* tree.read(file, host.id, decodeMarketplace);
-    const item = catalog?.plugins?.[0];
-    if (catalog?.name !== marketplace || catalog.plugins?.length !== 1 ||
+    const read = yield* tree.read(file, host.id, decodeMarketplace);
+    if (Option.isNone(read)) continue;
+    const catalog = read.value;
+    const item = catalog.plugins?.[0];
+    if (catalog.name !== marketplace || catalog.plugins?.length !== 1 ||
         item?.name !== plugin || !(yield* tree.pointsTo(marketplacePath(item.source), ".")) ||
         (item.version !== undefined && item.version !== version)) {
       tree.report(`${host.id} ${file}`, `expected ${plugin}@${marketplace} to install the release root`);

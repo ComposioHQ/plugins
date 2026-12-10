@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path, PlatformError, Result, Schema } from "effect";
+import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
 import { plugin } from "../harness/plugin";
 
 export const manifestFields = {
@@ -17,11 +17,11 @@ export const openManifestTree = (directory: string) => Effect.gen(function* () {
   };
 
   const read = <A>(file: string, host: string, decode: (text: string) => Effect.Effect<A, Schema.SchemaError>) =>
-    Effect.gen(function* () {
-      const result = yield* Effect.result(fs.readFileString(path.join(root, file)).pipe(Effect.flatMap(decode)));
-      if (Result.isSuccess(result)) return result.success;
-      report(`${host} ${file}`, result.failure.message);
-    });
+    fs.readFileString(path.join(root, file)).pipe(
+      Effect.flatMap(decode),
+      Effect.tapError((error) => Effect.sync(() => report(`${host} ${file}`, error.message))),
+      Effect.option,
+    );
 
   const pointsTo = (reference: string | undefined, expected: string) => Effect.gen(function* () {
     if (!reference || (!reference.startsWith("./") && reference !== expected)) return false;
