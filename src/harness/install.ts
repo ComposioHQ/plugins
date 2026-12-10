@@ -48,11 +48,7 @@ export const installAndList = (host: Harness, source: string, cell: Cell, search
       }), "45 seconds");
 
     const reported = (yield* runHost(["--version"])).trim();
-    const versions = yield* readLockedToolVersions(root);
-    const expected = versions[host.binary];
-    if (!expected) {
-      return yield* new HarnessInstallError({ message: "Missing lockfile entry for " + host.binary });
-    }
+    const { [host.binary]: expected } = yield* readLockedToolVersions(root, [host.binary]);
     if (reported.match(/\b\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\b/)?.[0] !== expected) {
       return {
         status: "blocked",

@@ -170,12 +170,11 @@ const main = Effect.gen(function* () {
         }));
   });
 
-  const versions = yield* readLockedToolVersions(root);
+  const versions = yield* readLockedToolVersions(root, hosts.map((host) => host.binary));
   if (!check) yield* modelAvailable(yield* runPi(["--list-models", model.split("/")[1]]));
   for (const host of hosts) {
     const { id: name, binary } = host;
     const version = versions[binary];
-    if (!version) return yield* new DocsRefreshError({ message: "Missing lockfile entry for " + binary });
     const document = path.resolve(root, "docs/harnesses", name + ".md");
     const existing = yield* fs.readFileString(document);
     const sources = host.docsSources(version);
