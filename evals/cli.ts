@@ -1,21 +1,32 @@
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as BunServices from "@effect/platform-bun/BunServices";
-import { Console, Effect, FileSystem, Option, Path, Result, Schema } from "effect";
+import { Console, Effect, FileSystem, Option, Path, Result, Schema, Stream } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
 import pkg from "../package.json";
+import type { Harness } from "../src/harness/harness";
 import { harnesses } from "../src/harness/registry";
 import { validName } from "../src/authoring/new-skill";
 import { EvalUsageError } from "./errors";
 import { applyNamedVariant, extract, hashTree } from "./extract";
+import type { Environment } from "./grade";
 import { reportComparison, reportOutcome, saveReport, type Arm, type Row } from "./report";
-import { runCell, runPaidWebSearch, type Outcome } from "./run";
-import { loadSuites } from "./suites";
+import { runCell, runPaidWebSearch } from "./run";
+import { loadSuites, type EvalTask } from "./suites";
 import paidWebSearch from "./scenarios/paid-web-search.json";
 
 type Snapshot = { name: string } & (
   | { path: string; hash: string; blocker?: never }
   | { blocker: string; hash?: never }
 );
+
+interface EvalCellInput {
+  readonly host: Harness;
+  readonly environment: Environment;
+  readonly task: EvalTask;
+  readonly repeat: number;
+  readonly arm: Snapshot;
+  readonly model: string | undefined;
+}
 
 const snapshotReport = (snapshot: Snapshot): Arm =>
   snapshot.blocker === undefined
@@ -25,6 +36,30 @@ const snapshotReport = (snapshot: Snapshot): Arm =>
 const setExitCode = (code: number) =>
   Effect.sync(() => {
     process.exitCode = code;
+  });
+
+const planRuns = (tasks: ReadonlyArray<EvalTask>, repeats: number, arms: ReadonlyArray<Snapshot>) =>
+  Stream.fromIterable(tasks).pipe(
+    Stream.flatMap((task) => Stream.range(1, repeats).pipe(Stream.map((repeat) => ({ task, repeat })))),
+    Stream.flatMap(({ task, repeat }) => Stream.fromIterable(arms).pipe(Stream.map((arm) => ({ task, repeat, arm })))),
+  );
+
+const executeCell = ({ host, environment, task, repeat, arm, model }: EvalCellInput) =>
+  Effect.gen(function* () {
+    const base = {
+      task: task.id,
+      shouldTrigger: task.shouldTrigger,
+      host: host.id,
+      environment,
+      arm: arm.name,
+      repeat,
+    };
+
+    if (arm.blocker !== undefined) return { ...base, status: "blocked", reason: arm.blocker } satisfies Row;
+
+    const outcome = yield* runCell(host, arm.path, environment, task, model);
+
+    return { ...base, ...outcome } satisfies Row;
   });
 
 const evalCommand = Command.make(
@@ -135,50 +170,36 @@ const evalCommand = Command.make(
       const report = path.join(run, "report.json");
       const stagedReport = path.join(copies, "report.json");
       const descriptions = arms.map(snapshotReport);
-      const cells = selected.length * arms.length * environments.length * suite.tasks.length * repeats;
+      const groups = selected.flatMap((host) => environments.map((environment) => ({ host, environment })));
+      const cells = groups.length * arms.length * suite.tasks.length * repeats;
 
       yield* Console.log(`${cells} cells selected. Report ${report}`);
 
-      for (const host of selected) {
-        for (const environment of environments) {
-          for (const task of suite.tasks) {
-            for (let repeat = 1; repeat <= repeats; repeat++) {
-              for (const arm of arms) {
-                let outcome: Outcome;
+      const recordRow = (row: Row) =>
+        Effect.gen(function* () {
+          rows.push(row);
+          yield* saveReport(report, stagedReport, {
+            scenario: suite.id,
+            ref: options.ref,
+            model,
+            repeats,
+            arms: descriptions,
+            rows,
+          });
+          yield* reportOutcome(row);
+        });
 
-                if (arm.blocker !== undefined) {
-                  outcome = { status: "blocked", reason: arm.blocker };
-                } else {
-                  outcome = yield* runCell(host, arm.path, environment, task, model);
-                }
-
-                const row: Row = {
-                  task: task.id,
-                  shouldTrigger: task.shouldTrigger,
-                  host: host.id,
-                  environment,
-                  arm: arm.name,
-                  repeat,
-                  ...outcome,
-                };
-
-                rows.push(row);
-                yield* saveReport(report, stagedReport, {
-                  scenario: suite.id,
-                  ref: options.ref,
-                  model,
-                  repeats,
-                  arms: descriptions,
-                  rows,
-                });
-                yield* reportOutcome(row);
-              }
-            }
-          }
-
-          yield* reportComparison(host.id, environment, descriptions, rows);
-        }
-      }
+      yield* Effect.forEach(
+        groups,
+        ({ host, environment }) =>
+          planRuns(suite.tasks, repeats, arms).pipe(
+            Stream.runForEach((spec) =>
+              executeCell({ host, environment, ...spec, model }).pipe(Effect.flatMap(recordRow)),
+            ),
+            Effect.andThen(reportComparison(host.id, environment, descriptions, rows)),
+          ),
+        { discard: true },
+      );
 
       if (rows.every((row) => row.status === "blocked")) {
         yield* setExitCode(2);
