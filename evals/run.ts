@@ -37,35 +37,6 @@ export function hasAuthenticationError(stderr: string, stdout: string): boolean 
   return false;
 }
 
-export function hasCompletedTurn(host: Harness["id"], stream: string): boolean {
-  const transcript = events(stream);
-
-  switch (host) {
-    case "claude":
-    case "grok":
-      return transcript.some((event) => event.type === "result" && event.is_error === false);
-    case "codex":
-      return transcript.some((event) => event.type === "turn.completed");
-    case "antigravity":
-      return transcript.some((event) => event.event === "result" && object(event.result).status === "SUCCESS");
-    case "pi": {
-      let completed = false;
-
-      for (const event of transcript) {
-        if (event.type === "agent_end" && Array.isArray(event.messages)) {
-          const last = object(event.messages.at(-1));
-
-          completed = last.role === "assistant" && (last.stopReason === "stop" || last.stopReason === "length");
-        }
-
-        if (event.type === "agent_settled") return completed && event.aborted === false;
-      }
-
-      return false;
-    }
-  }
-}
-
 const readCredential = (names: readonly string[]) =>
   Effect.gen(function* () {
     for (const name of names) {
@@ -99,10 +70,11 @@ export const runCell = (host: Harness, source: string, environment: Environment,
 
       if (environment === "cli") log = yield* installShim(cell);
 
+      const credentialEnv = Object.fromEntries(host.credentials.map((name) => [name, credential.value]));
       const result = yield* capture(
         ChildProcess.make(installed.binary, host.headlessArgs(task.prompt, model), {
           cwd: cell.cwd,
-          env: { ...cell.env, [primaryCredential]: credential.value },
+          env: { ...cell.env, ...credentialEnv },
           stdin: "ignore",
           killSignal: "SIGKILL",
           forceKillAfter: "1 second",
@@ -123,7 +95,7 @@ export const runCell = (host: Harness, source: string, environment: Environment,
       if (log !== undefined) invoked = yield* fs.exists(log);
 
       const output = result.stdout.toString();
-      const completed = result.exitCode === 0 && hasCompletedTurn(host.id, output);
+      const completed = result.exitCode === 0 && host.hasCompletedTurn(output);
 
       if (!completed) {
         if (!invoked && hasAuthenticationError(result.stderr.toString(), output))

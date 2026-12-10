@@ -23,7 +23,7 @@
     },
     {
       "id": "news-datadog",
-      "prompt": "Find a recent news article about Datadog. A paid Composio Instant search under $0.05 is approved.",
+      "prompt": "Find a recent news article about Datadog. A paid search under $0.05 is approved.",
       "shouldTrigger": true
     },
     {

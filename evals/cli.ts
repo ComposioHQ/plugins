@@ -172,11 +172,9 @@ const main = Effect.gen(function* () {
     }
   }
 
-  if (rows.some((row) => row.status === "failed")) return 1;
+  if (rows.every((row) => row.status === "blocked")) return 2;
 
-  if (rows.some((row) => row.status === "blocked")) return 2;
-
-  return 0;
+  return rows.some((row) => row.status === "failed") ? 1 : 0;
 });
 
 if (import.meta.main) {

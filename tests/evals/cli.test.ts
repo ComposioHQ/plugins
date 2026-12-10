@@ -22,23 +22,26 @@ test("an unavailable credential blocks the cell before harness installation", ()
     }).pipe(Effect.provide(BunServices.layer), Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))),
   ));
 
-test("Codex accepts the fallback key when the primary credential is absent", () =>
+test("Codex prefers OPENAI_API_KEY and accepts CODEX_API_KEY as fallback", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const outcome = yield* runCell({ ...codex, binary: "missing-codex-eval-fixture" }, "unused", "cli", task);
+      const missing = yield* runCell({ ...codex, binary: "missing-codex-eval-fixture" }, "unused", "cli", task).pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ PATH: "/usr/bin:/bin" }))),
+      );
 
-      expect(outcome).toEqual({ status: "blocked", reason: "host-not-installed" });
-    }).pipe(
-      Effect.provide(BunServices.layer),
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown({
-            OPENAI_API_KEY: "fixture-key",
-            PATH: "/usr/bin:/bin",
-          }),
-        ),
-      ),
-    ),
+      expect(missing).toEqual({ status: "blocked", reason: "missing-credential OPENAI_API_KEY" });
+
+      for (const env of [
+        { OPENAI_API_KEY: "fixture-key", PATH: "/usr/bin:/bin" },
+        { CODEX_API_KEY: "fixture-key", PATH: "/usr/bin:/bin" },
+      ]) {
+        const outcome = yield* runCell({ ...codex, binary: "missing-codex-eval-fixture" }, "unused", "cli", task).pipe(
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env))),
+        );
+
+        expect(outcome).toEqual({ status: "blocked", reason: "host-not-installed" });
+      }
+    }).pipe(Effect.provide(BunServices.layer)),
   ));
 
 test("the eval CLI lists without a run, requires a selector, and rejects unknown flags", () =>

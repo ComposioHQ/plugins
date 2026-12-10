@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { hasAuthenticationError, hasCompletedTurn } from "../../evals/run";
+import { antigravity } from "../../src/harness/antigravity";
+import { claude } from "../../src/harness/claude";
+import { codex } from "../../src/harness/codex";
+import { grok } from "../../src/harness/grok";
+import { pi } from "../../src/harness/pi";
+import { hasAuthenticationError } from "../../evals/run";
 
 test("classifies provider authentication errors from diagnostics", () => {
   const result = (data: object) => JSON.stringify({ type: "result", ...data });
@@ -42,23 +47,22 @@ test("a headless transcript must show a successful terminal turn", () => {
 
   const stream = (...events: unknown[]) => events.map((event) => JSON.stringify(event)).join("\n");
 
-  for (const host of ["claude", "grok"] as const) {
-    expect(hasCompletedTurn(host, stream(claudeResult))).toBe(true);
-    expect(hasCompletedTurn(host, stream({ ...claudeResult, is_error: true }))).toBe(false);
-    expect(hasCompletedTurn(host, stream({ type: "system", subtype: "init" }))).toBe(false);
+  for (const host of [claude, grok]) {
+    expect(host.hasCompletedTurn(stream(claudeResult))).toBe(true);
+    expect(host.hasCompletedTurn(stream({ ...claudeResult, is_error: true }))).toBe(false);
+    expect(host.hasCompletedTurn(stream({ type: "system", subtype: "init" }))).toBe(false);
   }
 
-  expect(hasCompletedTurn("codex", stream({ type: "turn.completed" }))).toBe(true);
-  expect(hasCompletedTurn("codex", stream({ type: "turn.failed" }))).toBe(false);
-  expect(hasCompletedTurn("antigravity", stream({ event: "result", result: { status: "SUCCESS" } }))).toBe(true);
-  expect(hasCompletedTurn("antigravity", stream({ event: "result", result: { status: "ERROR" } }))).toBe(false);
-  expect(hasCompletedTurn("pi", stream(piResult, piSettled))).toBe(true);
-  expect(hasCompletedTurn("pi", stream(piResult))).toBe(false);
+  expect(codex.hasCompletedTurn(stream({ type: "turn.completed" }))).toBe(true);
+  expect(codex.hasCompletedTurn(stream({ type: "turn.failed" }))).toBe(false);
+  expect(antigravity.hasCompletedTurn(stream({ event: "result", result: { status: "SUCCESS" } }))).toBe(true);
+  expect(antigravity.hasCompletedTurn(stream({ event: "result", result: { status: "ERROR" } }))).toBe(false);
+  expect(pi.hasCompletedTurn(stream(piResult, piSettled))).toBe(true);
+  expect(pi.hasCompletedTurn(stream(piResult))).toBe(false);
   expect(
-    hasCompletedTurn(
-      "pi",
+    pi.hasCompletedTurn(
       stream(piResult, { ...piResult, messages: [{ role: "assistant", stopReason: "error" }] }, piSettled),
     ),
   ).toBe(false);
-  expect(hasCompletedTurn("pi", stream(piResult, { ...piSettled, aborted: true }))).toBe(false);
+  expect(pi.hasCompletedTurn(stream(piResult, { ...piSettled, aborted: true }))).toBe(false);
 });

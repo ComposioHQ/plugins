@@ -51,5 +51,6 @@ export interface Harness extends HarnessManifest {
   checkManifest(tree: ManifestTree, pkg: PackageManifest): Effect.Effect<void, PlatformError.PlatformError>;
   headlessArgs(prompt: string, model?: string): readonly string[];
   observeRouting(transcript: string): Iterable<Observation>;
+  hasCompletedTurn(transcript: string): boolean;
   docsSources(version: string): readonly string[];
 }

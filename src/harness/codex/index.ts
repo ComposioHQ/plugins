@@ -3,7 +3,7 @@ import { ChildProcess } from "effect/process";
 import { checkMarketplacePlugin, localMarketplacePath } from "../../manifests/native";
 import { HarnessInstallError, type Harness, type McpConfig } from "../harness";
 import { mcpUrls, plugin, qualified } from "../plugin";
-import { observeRouting } from "./transcript";
+import { hasCompletedTurn, observeRouting } from "./transcript";
 
 const decodeMessage = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
@@ -103,7 +103,7 @@ export const codex: Harness = {
   marketplaces: [".agents/plugins/marketplace.json"],
   skills: "skills",
   mcp,
-  credentials: ["CODEX_API_KEY", "OPENAI_API_KEY"],
+  credentials: ["OPENAI_API_KEY", "CODEX_API_KEY"],
   installCommands: (source) => [
     ["plugin", "marketplace", "add", source],
     ["plugin", "add", qualified],
@@ -125,6 +125,7 @@ export const codex: Harness = {
     return checkMarketplacePlugin(tree, this, mcp, pkg.version, localMarketplacePath);
   },
   observeRouting,
+  hasCompletedTurn,
   docsSources: () => [
     "https://developers.openai.com/plugins/build/plugins.md",
     "https://developers.openai.com/codex/noninteractive.md",

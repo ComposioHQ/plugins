@@ -10,3 +10,7 @@ export function* observeRouting(stream: string): Generator<Observation> {
 
   for (const event of events(stream)) yield* observeMessage(event, pendingReads, tools);
 }
+
+export function hasCompletedTurn(stream: string): boolean {
+  return events(stream).some((event) => event.type === "result" && event.is_error === false);
+}

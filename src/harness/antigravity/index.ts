@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { checkHostedServer, checkPluginManifest } from "../../manifests/native";
 import type { Harness, McpConfig } from "../harness";
 import { mcpUrls, plugin } from "../plugin";
-import { observeRouting } from "./transcript";
+import { hasCompletedTurn, observeRouting } from "./transcript";
 
 const decodeListing = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
@@ -45,6 +45,7 @@ export const antigravity: Harness = {
     );
   },
   observeRouting,
+  hasCompletedTurn,
   docsSources: () => [
     "https://antigravity.google/docs/build-plugins.md",
     "https://antigravity.google/docs/cli/headless.md",
