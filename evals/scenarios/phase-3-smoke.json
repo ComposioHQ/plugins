@@ -1,5 +1,6 @@
 {
   "id": "composio/phase-3-smoke",
+  "defaultRepeats": 1,
   "tasks": [
     {
       "id": "gmail-unread",

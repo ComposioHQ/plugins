@@ -1,5 +1,6 @@
 {
   "id": "composio/phase-3-benchmark",
+  "defaultRepeats": 1,
   "tasks": [
     {
       "id": "gmail-unread",

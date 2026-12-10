@@ -1,5 +1,6 @@
 {
   "id": "composio/triggers",
+  "defaultRepeats": 3,
   "tasks": [
     {
       "id": "github-latest-issue",

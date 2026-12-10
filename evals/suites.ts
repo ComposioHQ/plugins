@@ -15,6 +15,7 @@ const Task = Schema.Struct({
 
 const Suite = Schema.Struct({
   id: Schema.String.check(Schema.isPattern(/^composio\/[a-z0-9]+(?:-[a-z0-9]+)*$/)),
+  defaultRepeats: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   tasks: Schema.NonEmptyArray(Task).check(Schema.makeFilter(uniqueIds)),
 });
 
