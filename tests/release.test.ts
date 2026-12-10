@@ -27,17 +27,23 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
       expect(bumped.stderr).toBe("");
       expect(bumped.exitCode).toBe(0);
 
-      for (const host of harnesses) {
-        const contents = yield* fs.readFileString(path.join(root, host.manifest));
+      yield* Effect.forEach(
+        harnesses,
+        Effect.fnUntraced(function* (host) {
+          const contents = yield* fs.readFileString(path.join(root, host.manifest));
 
-        expect((yield* Schema.decodeUnknownEffect(manifestVersion)(contents)).version).toBe("2.3.4");
-      }
-
+          expect((yield* Schema.decodeUnknownEffect(manifestVersion)(contents)).version).toBe("2.3.4");
+        }),
+        { discard: true },
+      );
       yield* checkManifests(root);
-
-      for (const value of ["2.3.4", "1.0.0", "02.4.0", "3.0.x"]) {
-        expect((yield* run(value)).exitCode).toBe(1);
-      }
+      yield* Effect.forEach(
+        ["2.3.4", "1.0.0", "02.4.0", "3.0.x"],
+        Effect.fnUntraced(function* (value) {
+          expect((yield* run(value)).exitCode).toBe(1);
+        }),
+        { discard: true },
+      );
     }),
   );
 
@@ -51,13 +57,13 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
       yield* buildReleaseTree(path.join(import.meta.dir, ".."), root);
       yield* checkManifests(root);
 
-      for (const host of harnesses) {
-        const entries = [host.manifest, ...host.marketplaces, host.skills, ...(host.mcp ? [host.mcp.file] : [])];
-
-        for (const entry of entries) expect(yield* fs.exists(path.join(root, entry))).toBe(true);
-      }
-
-      for (const entry of [
+      const registered = harnesses.flatMap((host) => [
+        host.manifest,
+        ...host.marketplaces,
+        host.skills,
+        ...(host.mcp ? [host.mcp.file] : []),
+      ]);
+      const development = [
         "src",
         "scripts",
         "tests",
@@ -67,10 +73,14 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
         ".github",
         "node_modules",
         ".git",
-      ]) {
-        expect(yield* fs.exists(path.join(root, entry))).toBe(false);
-      }
+      ];
+      const missing = yield* Effect.filter(registered, (entry) =>
+        Effect.map(fs.exists(path.join(root, entry)), (exists) => !exists),
+      );
+      const included = yield* Effect.filter(development, (entry) => fs.exists(path.join(root, entry)));
 
+      expect(missing).toEqual([]);
+      expect(included).toEqual([]);
       const pkg = JSON.parse(yield* fs.readFileString(path.join(root, "package.json")));
 
       expect(Object.keys(pkg).sort()).toEqual(["description", "license", "name", "pi", "repository", "version"]);

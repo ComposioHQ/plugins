@@ -57,17 +57,21 @@ it.live(
         }
       `;
 
-    for (const file of ["src/lint-fixture.ts", "scripts/lint-fixture.ts", "evals/lint-fixture.ts"]) {
-      expect(yield* lint(file, effectSource)).toEqual({
-        status: 1,
-        rules: expect.arrayContaining([
-          "composio-effect(require-cause-when-narrowing)",
-          "composio-effect(no-ordie-in-service-construction)",
-          "anti-slop(no-reflect-get)",
-          "anti-slop-effect(no-manual-tag-comparison)",
-        ]),
-      });
-    }
+    yield* Effect.forEach(
+      ["src/lint-fixture.ts", "scripts/lint-fixture.ts", "evals/lint-fixture.ts"],
+      Effect.fnUntraced(function* (file) {
+        expect(yield* lint(file, effectSource)).toEqual({
+          status: 1,
+          rules: expect.arrayContaining([
+            "composio-effect(require-cause-when-narrowing)",
+            "composio-effect(no-ordie-in-service-construction)",
+            "anti-slop(no-reflect-get)",
+            "anti-slop-effect(no-manual-tag-comparison)",
+          ]),
+        });
+      }),
+      { discard: true },
+    );
 
     const syntaxRule = "eslint-js(no-restricted-syntax)";
     const testDiagnostics = yield* lint("tests/lint-fixture.ts", effectSource);

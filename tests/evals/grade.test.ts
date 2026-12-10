@@ -28,38 +28,42 @@ it.effect(
     expect(error).toMatchObject({ _tag: "EvalCaseFailed", message: "no-trigger-evidence" });
   }),
 );
-it.effect(
-  "negatives fail on any shim call, successful skill load, or MCP attempt",
-  Effect.fnUntraced(function* () {
+it.effect.each(["cli", "no-cli"] as const)(
+  "negatives in %s fail on any shim call, successful skill load, or MCP attempt",
+  Effect.fnUntraced(function* (environment) {
     const prose = stream({ type: "result", result: "I can explain how to use Composio." });
 
-    for (const environment of ["cli", "no-cli"] as const) {
-      expect(yield* accepts(claude, environment, prose, false, false)).toBe(true);
-      expect(yield* accepts(claude, environment, prose, true, false)).toBe(false);
-      expect(yield* accepts(claude, environment, stream(skill, loaded), false, false)).toBe(false);
-      expect(yield* accepts(claude, environment, stream(mcp), false, false)).toBe(false);
-      expect(yield* accepts(claude, environment, stream(mcp, skill, loaded), false, false)).toBe(false);
-    }
+    expect(yield* accepts(claude, environment, prose, false, false)).toBe(true);
+    expect(yield* accepts(claude, environment, prose, true, false)).toBe(false);
+    expect(yield* accepts(claude, environment, stream(skill, loaded), false, false)).toBe(false);
+    expect(yield* accepts(claude, environment, stream(mcp), false, false)).toBe(false);
+    expect(yield* accepts(claude, environment, stream(mcp, skill, loaded), false, false)).toBe(false);
+  }),
+);
 
+it.effect(
+  "an MCP attempt in a negative case reports an unexpected trigger",
+  Effect.fnUntraced(function* () {
     expect(yield* Effect.flip(grade(claude, "no-cli", stream(mcp), false, false))).toMatchObject({
       _tag: "EvalCaseFailed",
       message: "unexpected-trigger",
     });
   }),
 );
-it.effect(
-  "hosted grade requires an actual skill load followed by a Composio call",
-  Effect.fnUntraced(function* () {
-    expect(yield* accepts(claude, "no-cli", stream(skill, loaded, mcp), false)).toBe(true);
-
-    for (const events of [
-      [mcp],
-      [mcp, skill, loaded],
-      [skill, mcp],
-      [{ type: "result", result: "skill composio mcp" }, mcp],
-    ]) {
-      expect(yield* accepts(claude, "no-cli", stream(...events), false)).toBe(false);
-    }
+it.effect.each([
+  { name: "accepts a successful skill load followed by a Composio call", events: [skill, loaded, mcp], passes: true },
+  { name: "rejects a Composio call without a skill load", events: [mcp], passes: false },
+  { name: "rejects a Composio call before a skill load", events: [mcp, skill, loaded], passes: false },
+  { name: "rejects a Composio call after an incomplete skill load", events: [skill, mcp], passes: false },
+  {
+    name: "rejects a Composio call after mentioning the skill",
+    events: [{ type: "result", result: "skill composio mcp" }, mcp],
+    passes: false,
+  },
+])(
+  "hosted grade $name",
+  Effect.fnUntraced(function* ({ events, passes }) {
+    expect(yield* accepts(claude, "no-cli", stream(...events), false)).toBe(passes);
   }),
 );
 it.effect(

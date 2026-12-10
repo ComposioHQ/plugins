@@ -26,25 +26,19 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
     ),
   );
 
-  it.effect(
-    "Codex prefers OPENAI_API_KEY and accepts CODEX_API_KEY as fallback",
-    Effect.fnUntraced(function* () {
-      const missing = yield* runCell({ ...codex, binary: "missing-codex-eval-fixture" }, "unused", "cli", task).pipe(
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ PATH: "/usr/bin:/bin" }))),
+  it.effect.each([
+    { name: "no credential", env: {}, reason: "missing-credential OPENAI_API_KEY" },
+    { name: "OPENAI_API_KEY", env: { OPENAI_API_KEY: "fixture-key" }, reason: "host-not-installed" },
+    { name: "CODEX_API_KEY fallback", env: { CODEX_API_KEY: "fixture-key" }, reason: "host-not-installed" },
+  ])(
+    "Codex handles $name",
+    Effect.fnUntraced(function* ({ env, reason }) {
+      const config = ConfigProvider.fromUnknown({ ...env, PATH: "/usr/bin:/bin" });
+      const outcome = yield* runCell({ ...codex, binary: "missing-codex-eval-fixture" }, "unused", "cli", task).pipe(
+        Effect.provide(ConfigProvider.layer(config)),
       );
 
-      expect(missing).toEqual({ status: "blocked", reason: "missing-credential OPENAI_API_KEY" });
-
-      for (const env of [
-        { OPENAI_API_KEY: "fixture-key", PATH: "/usr/bin:/bin" },
-        { CODEX_API_KEY: "fixture-key", PATH: "/usr/bin:/bin" },
-      ]) {
-        const outcome = yield* runCell({ ...codex, binary: "missing-codex-eval-fixture" }, "unused", "cli", task).pipe(
-          Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env))),
-        );
-
-        expect(outcome).toEqual({ status: "blocked", reason: "host-not-installed" });
-      }
+      expect(outcome).toEqual({ status: "blocked", reason });
     }),
   );
 
@@ -67,37 +61,41 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
     }),
   );
 
-  it.effect(
-    "the eval CLI rejects invalid environment and model selections before a run",
-    Effect.fnUntraced(function* () {
-      for (const [args, message] of [
-        [["--env", "shell"], "env"],
-        [["--model", "sonnet"], "--model requires --harness claude or codex"],
-        [["--harness", "pi", "--model", "sonnet"], "--model requires --harness claude or codex"],
-        [["--harness", "claude", "--model", " "], "model"],
-      ] as const) {
-        const result = yield* capture(
-          ChildProcess.make(process.execPath, ["evals/cli.ts", "--id", "composio/phase-3-smoke", ...args]),
-        );
+  it.effect.each([
+    { name: "unknown environment", args: ["--env", "shell"], message: "env" },
+    {
+      name: "model without a harness",
+      args: ["--model", "sonnet"],
+      message: "--model requires --harness claude or codex",
+    },
+    {
+      name: "model with an unsupported harness",
+      args: ["--harness", "pi", "--model", "sonnet"],
+      message: "--model requires --harness claude or codex",
+    },
+    { name: "blank model", args: ["--harness", "claude", "--model", " "], message: "model" },
+  ])(
+    "the eval CLI rejects $name before a run",
+    Effect.fnUntraced(function* ({ args, message }) {
+      const result = yield* capture(
+        ChildProcess.make(process.execPath, ["evals/cli.ts", "--id", "composio/phase-3-smoke", ...args]),
+      );
 
-        expect<number>(result.exitCode).toBe(2);
-        expect(result.stdout.toString()).not.toContain("cells selected");
-        expect(result.stderr.toString()).toContain(message);
-      }
+      expect<number>(result.exitCode).toBe(2);
+      expect(result.stdout.toString()).not.toContain("cells selected");
+      expect(result.stderr.toString()).toContain(message);
     }),
   );
 
-  it("Claude and Codex pass a model override without changing the default args", () => {
-    for (const host of [claude, codex]) {
-      const defaults = host.headlessArgs(task.prompt);
-      const overridden = [...host.headlessArgs(task.prompt, "fixture-model")];
-      const modelIndex = overridden.indexOf("--model");
+  it.each([claude, codex])("$id passes a model override without changing the default args", (host) => {
+    const defaults = host.headlessArgs(task.prompt);
+    const overridden = [...host.headlessArgs(task.prompt, "fixture-model")];
+    const modelIndex = overridden.indexOf("--model");
 
-      expect(defaults).not.toContain("--model");
-      expect(modelIndex).toBeGreaterThanOrEqual(0);
-      expect(overridden.splice(modelIndex, 2)).toEqual(["--model", "fixture-model"]);
-      expect(overridden).toEqual([...defaults]);
-    }
+    expect(defaults).not.toContain("--model");
+    expect(modelIndex).toBeGreaterThanOrEqual(0);
+    expect(overridden.splice(modelIndex, 2)).toEqual(["--model", "fixture-model"]);
+    expect(overridden).toEqual([...defaults]);
   });
 
   const ReadReport = Schema.fromJsonString(
@@ -153,46 +151,50 @@ esac
         { mode: 0o755 },
       );
 
-      for (const environment of ["cli", "no-cli"]) {
-        const result = yield* capture(
-          ChildProcess.make(
-            process.execPath,
-            [
-              "evals/cli.ts",
-              "--id",
-              "composio/triggers",
-              "--harness",
-              "claude",
-              "--env",
+      yield* Effect.forEach(
+        ["cli", "no-cli"],
+        Effect.fnUntraced(function* (environment) {
+          const result = yield* capture(
+            ChildProcess.make(
+              process.execPath,
+              [
+                "evals/cli.ts",
+                "--id",
+                "composio/triggers",
+                "--harness",
+                "claude",
+                "--env",
+                environment,
+                "--model",
+                "fixture-model",
+                "--repeats",
+                "1",
+              ],
+              { env: { PATH: `${tmp}:/usr/bin:/bin`, TMPDIR: tmp, ANTHROPIC_API_KEY: "fixture-key" } },
+            ),
+          );
+          const stdout = result.stdout.toString();
+          const reportPath = stdout.match(/^2 cells selected\. Report (.+)$/m)?.[1];
+
+          expect(result.stderr.toString()).toBe("");
+          expect<number>(result.exitCode).toBe(0);
+          expect(reportPath).toBeDefined();
+
+          const report = yield* Schema.decodeUnknownEffect(ReadReport)(yield* fs.readFileString(reportPath ?? ""));
+
+          expect(report.model).toBe("fixture-model");
+          expect(report.rows).toEqual(
+            ["ref", "working"].map((arm) => ({
+              arm,
               environment,
-              "--model",
-              "fixture-model",
-              "--repeats",
-              "1",
-            ],
-            { env: { PATH: `${tmp}:/usr/bin:/bin`, TMPDIR: tmp, ANTHROPIC_API_KEY: "fixture-key" } },
-          ),
-        );
-        const stdout = result.stdout.toString();
-        const reportPath = stdout.match(/^2 cells selected\. Report (.+)$/m)?.[1];
-
-        expect(result.stderr.toString()).toBe("");
-        expect<number>(result.exitCode).toBe(0);
-        expect(reportPath).toBeDefined();
-
-        const report = yield* Schema.decodeUnknownEffect(ReadReport)(yield* fs.readFileString(reportPath ?? ""));
-
-        expect(report.model).toBe("fixture-model");
-        expect(report.rows).toEqual(
-          ["ref", "working"].map((arm) => ({
-            arm,
-            environment,
-            task: "github-latest-issue",
-            shouldTrigger: true,
-            status: "passed",
-          })),
-        );
-      }
+              task: "github-latest-issue",
+              shouldTrigger: true,
+              status: "passed",
+            })),
+          );
+        }),
+        { discard: true },
+      );
 
       const outcome = yield* runCell(claude, ".", "no-cli", { ...task, shouldTrigger: false }, "incomplete-model").pipe(
         Effect.provide(

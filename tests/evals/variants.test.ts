@@ -55,23 +55,32 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
       yield* fs.copy(path.join(root, "skills"), path.join(evalTree, "skills"));
       yield* applyNamedVariant(root, evalTree, "prefer-composio");
 
-      for (const variant of ["control", "prefer-composio"]) {
-        const zip = path.join(outDir, `composio-skill-${variant}-0123456.zip`);
-        const filename = "composio/SKILL.md";
-        const expectedRoot = variant === "control" ? root : evalTree;
-        const packaged = yield* runCommand("unzip", ["-p", zip, filename]);
+      yield* Effect.forEach(
+        [
+          { variant: "control", skillRoot: root },
+          { variant: "prefer-composio", skillRoot: evalTree },
+        ],
+        Effect.fnUntraced(function* ({ variant, skillRoot }) {
+          const zip = path.join(outDir, `composio-skill-${variant}-0123456.zip`);
+          const expectedRoots = {
+            "composio/SKILL.md": skillRoot,
+            "composio/references/cli.md": root,
+            "composio/references/mcp.md": root,
+          };
 
-        expect(packaged.exitCode).toBe(0);
-        expect(packaged.stdout).toBe(yield* fs.readFileString(path.join(expectedRoot, "skills", filename)));
+          yield* Effect.forEach(
+            Object.entries(expectedRoots),
+            Effect.fnUntraced(function* ([filename, expectedRoot]) {
+              const packaged = yield* runCommand("unzip", ["-p", zip, filename]);
 
-        for (const reference of ["cli.md", "mcp.md"]) {
-          const filename = "composio/references/" + reference;
-          const packaged = yield* runCommand("unzip", ["-p", zip, filename]);
-
-          expect(packaged.exitCode).toBe(0);
-          expect(packaged.stdout).toBe(yield* fs.readFileString(path.join(root, "skills", filename)));
-        }
-      }
+              expect(packaged.exitCode).toBe(0);
+              expect(packaged.stdout).toBe(yield* fs.readFileString(path.join(expectedRoot, "skills", filename)));
+            }),
+            { discard: true },
+          );
+        }),
+        { discard: true },
+      );
 
       const overlay = yield* fs.readFileString(path.join(evalTree, "skills/composio/SKILL.md"));
 

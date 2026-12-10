@@ -6,6 +6,8 @@ Share `BunServices.layer` across filesystem and child process tests in the same 
 
 Allocate mutable fixtures inside each test with `FileSystem.makeTempDirectoryScoped` so the test scope removes them after failure.
 
+Use `it.effect.each(cases)` for independent Effect cases and `test.each(cases)` for pure cases. Use a title placeholder such as `$name` or `$id` to identify each row. Use sequential `Effect.forEach` when several checks share a scoped fixture.
+
 ```ts
 import * as BunServices from "@effect/platform-bun/BunServices";
 import { expect, layer } from "@voila.dev/effect-bun-test";

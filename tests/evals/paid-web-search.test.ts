@@ -47,23 +47,21 @@ it.effect(
   }),
 );
 
-it.effect(
-  "an unspecified price, a pricing link, and a free rate cannot count as a paid quote",
-  Effect.fnUntraced(function* () {
-    for (const description of ["$5", "https://example.com/pricing", "$0/call"]) {
-      const statuses = [
-        ...toolkit_connection_statuses,
-        {
-          toolkit: "tavily",
-          instant_account: {
-            prices: { TAVILY_SEARCH: { description } },
-          },
+it.effect.each(["$5", "https://example.com/pricing", "$0/call"])(
+  "%s does not count as a paid quote",
+  Effect.fnUntraced(function* (description) {
+    const statuses = [
+      ...toolkit_connection_statuses,
+      {
+        toolkit: "tavily",
+        instant_account: {
+          prices: { TAVILY_SEARCH: { description } },
         },
-      ];
-      const result = yield* grade({ results, toolkit_connection_statuses: statuses });
+      },
+    ];
+    const result = yield* grade({ results, toolkit_connection_statuses: statuses });
 
-      expect(result.pricedProviders).toBe(1);
-    }
+    expect(result.pricedProviders).toBe(1);
   }),
 );
 

@@ -27,9 +27,7 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
         return [first.root, second.root];
       }, Effect.scoped);
 
-      for (const root of yield* createCells()) {
-        expect(yield* fs.exists(root)).toBe(false);
-      }
+      expect(yield* Effect.filter(yield* createCells(), (root) => fs.exists(root))).toEqual([]);
     }),
   );
 

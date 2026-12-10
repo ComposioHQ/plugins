@@ -16,12 +16,16 @@ const fixture = Effect.fnUntraced(function* () {
     ...harnesses.flatMap((host) => [host.manifest, ...host.marketplaces, ...(host.mcp ? [host.mcp.file] : [])]),
   ]);
 
-  for (const file of files) {
-    const dest = path.join(root, file);
+  yield* Effect.forEach(
+    files,
+    Effect.fnUntraced(function* (file) {
+      const dest = path.join(root, file);
 
-    yield* fs.makeDirectory(path.dirname(dest), { recursive: true });
-    yield* fs.copy(path.join(repo, file), dest);
-  }
+      yield* fs.makeDirectory(path.dirname(dest), { recursive: true });
+      yield* fs.copy(path.join(repo, file), dest);
+    }),
+    { discard: true },
+  );
 
   const patch = Effect.fnUntraced(function* (file: string, changes: Record<string, unknown>) {
     const target = path.join(root, file);
