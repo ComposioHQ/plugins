@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { TranscriptMalformed } from "./errors";
-import { object } from "./streams/events";
+import { object } from "../src/harness/transcript";
 import paidWebSearch from "./scenarios/paid-web-search.json";
 
 const SearchResult = Schema.Struct({

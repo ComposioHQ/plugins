@@ -33,7 +33,7 @@ export const buildReleaseTree = (source: string, dest: string) => Effect.gen(fun
     paths.add(host.manifest);
     paths.add(host.skills);
     for (const marketplace of host.marketplaces) paths.add(marketplace);
-    if (host.mcp) paths.add(host.mcp);
+    if (host.mcp) paths.add(host.mcp.file);
   }
 
   yield* fs.makeDirectory(path.dirname(target), { recursive: true });

@@ -21,8 +21,8 @@ const main = Effect.gen(function* () {
   const source = path.resolve(tree);
   yield* checkManifests(source);
   for (const host of harnesses) {
-    if (!host.validate) continue;
-    const command = ChildProcess.make(host.binary, host.validate(source), {
+    if (!host.validationArgs) continue;
+    const command = ChildProcess.make(host.binary, host.validationArgs(source), {
       stdin: "ignore", stdout: "inherit", stderr: "inherit", forceKillAfter: "1 second",
     });
     const exitCode = yield* spawner.exitCode(command);

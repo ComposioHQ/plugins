@@ -10,6 +10,24 @@ Agent harnesses receive the static release tree. It contains Markdown skills and
 
 Run `mise install` and `bun install --frozen-lockfile`. Use `bun run verify:install` to install the release tree in a fresh home for each harness and check that it lists the Composio skill. This check makes zero model calls. See [Authoring skills](https://github.com/ComposioHQ/plugins/blob/main/docs/authoring.md) to add or change a skill.
 
+## Harness integration
+
+The [Harness contract](../src/harness/harness.ts) defines the operations every supported harness provides. Each directory owns its manifest rules, commands, credential names, inventory parser, and transcript evidence.
+
+| Harness | Integration | Installed-skill inventory |
+| --- | --- | --- |
+| Claude Code | [claude](../src/harness/claude/) | `plugin details` |
+| Codex | [codex](../src/harness/codex/) | App-server `skills/list` |
+| Pi | [pi](../src/harness/pi/) | RPC `get_commands` |
+| Antigravity | [antigravity](../src/harness/antigravity/) | `plugin list --json` |
+| Grok | [grok](../src/harness/grok/) | `inspect --json` |
+
+The [registry](../src/harness/registry.ts) controls which harnesses run and in what order. The [installer](../src/harness/install.ts) resolves the pinned executable, runs the install commands, and requires exactly one match from `isInstalledSkill`. The [grader](../evals/grade.ts) uses each harness's ordered transcript observations and its MCP declaration to decide whether a trigger eval passed.
+
+To add a harness, implement `Harness` in a new directory, register it, and add its static manifest files. Update the install instructions and run the manifest, transcript, and clean-home install checks. OpenCode has a documentation entry and its installation is deferred.
+
+## Evals
+
 Run `bun run eval --id composio/triggers --ref HEAD --variant concise` to compare the committed skill, local edits and an alternative description. Live evals use provider credentials and incur model usage. The runner prints the path to its results.
 
 Run `bun run eval --id composio/paid-web-search` with a signed-in Composio CLI to test catalog discovery. It issues one unfiltered Stripe news search and prints the tools and published rates it found. The regression tracks known web-search tools from Exa, Parallel, and Tavily. Any two providers pass if discovery surfaces their search tools and includes a USD rate per request or search in each tool’s Instant pricing. The command exits 1 for a discovery or pricing miss and 2 if the check could not run. It makes no model calls and executes no provider tools.

@@ -2,14 +2,14 @@ import { Config, Effect, FileSystem, Option, Redacted } from "effect";
 import { ChildProcess } from "effect/process";
 import { createCell } from "../src/harness/cell";
 import { installAndList } from "../src/harness/install";
-import type { Harness } from "../src/harness/registry";
+import type { Harness } from "../src/harness/harness";
 import { EvalCaseFailed, HarnessUnavailable } from "./errors";
 import { grade, type Environment } from "./grade";
 import { gradePaidWebSearch } from "./grade-paid-web-search";
 import { capture } from "../src/process";
 import paidWebSearch from "./scenarios/paid-web-search.json";
 import { installShim } from "./shim";
-import { events, object } from "./streams/events";
+import { events, object } from "../src/harness/transcript";
 
 export type Outcome =
   | { status: "blocked" | "failed"; reason: string }
@@ -33,10 +33,13 @@ export function hasAuthenticationError(stderr: string, stdout: string): boolean 
   return false;
 }
 
-const readCredential = (name: string) => Config.Redacted(name).pipe(
-  Config.option,
-  Config.map(Option.filter((key) => Redacted.value(key) !== "")),
-);
+const readCredential = (names: readonly string[]) => Effect.gen(function* () {
+  for (const name of names) {
+    const key = yield* Config.option(Config.Redacted(name));
+    if (Option.isSome(key) && Redacted.value(key.value) !== "") return key;
+  }
+  return Option.none<Redacted.Redacted<string>>();
+});
 
 export const runCell = (
   host: Harness,
@@ -44,10 +47,10 @@ export const runCell = (
   environment: Environment,
   prompt: string,
 ) => Effect.scoped(Effect.gen(function* () {
-  const key = yield* readCredential(host.credential);
-  const credential = Option.isNone(key) && host.id === "codex" ? yield* readCredential("OPENAI_API_KEY") : key;
+  const [primaryCredential] = host.credentials;
+  const credential = yield* readCredential(host.credentials);
   if (Option.isNone(credential))
-    return yield* new HarnessUnavailable({ message: "missing-credential " + host.credential });
+    return yield* new HarnessUnavailable({ message: "missing-credential " + primaryCredential });
 
   const fs = yield* FileSystem.FileSystem;
   const cell = yield* createCell(host);
@@ -57,9 +60,9 @@ export const runCell = (
       message: (installed.status === "failed" ? "condition-not-established " : "") + installed.reason,
     });
   const log = environment === "cli" ? yield* installShim(cell) : undefined;
-  const result = yield* capture(ChildProcess.make(installed.binary, host.headless(prompt), {
+  const result = yield* capture(ChildProcess.make(installed.binary, host.headlessArgs(prompt), {
     cwd: cell.cwd,
-    env: { ...cell.env, [host.credential]: credential.value },
+    env: { ...cell.env, [primaryCredential]: credential.value },
     stdin: "ignore",
     killSignal: "SIGKILL",
     forceKillAfter: "1 second",
@@ -75,10 +78,10 @@ export const runCell = (
   const output = result.stdout.toString();
   if (result.exitCode !== 0) {
     if (!invoked && hasAuthenticationError(result.stderr.toString(), output))
-      return yield* new HarnessUnavailable({ message: "host-authentication " + host.credential });
+      return yield* new HarnessUnavailable({ message: "host-authentication " + primaryCredential });
     return yield* new EvalCaseFailed({ message: "host-exit " + result.exitCode });
   }
-  yield* grade(host.id, environment, output, invoked);
+  yield* grade(host, environment, output, invoked);
 })).pipe(
   Effect.as<Outcome>({ status: "passed" }),
   Effect.catchTags({

@@ -11,7 +11,7 @@ const fixture = Effect.gen(function* () {
   const path = yield* Path.Path;
   const repo = path.join(import.meta.dir, "..");
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "parity-" });
-  const files = new Set(["skills", ...harnesses.flatMap((host) => [host.manifest, ...host.marketplaces, ...(host.mcp ? [host.mcp] : [])])]);
+  const files = new Set(["skills", ...harnesses.flatMap((host) => [host.manifest, ...host.marketplaces, ...(host.mcp ? [host.mcp.file] : [])])]);
   for (const file of files) {
     const dest = path.join(root, file);
     yield* fs.makeDirectory(path.dirname(dest), { recursive: true });

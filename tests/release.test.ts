@@ -38,7 +38,7 @@ test("built plugin contains each registered input and excludes development files
     yield* buildReleaseTree(path.join(import.meta.dir, ".."), root);
     yield* checkManifests(root);
     for (const host of harnesses) {
-      const entries = [host.manifest, ...host.marketplaces, host.skills, ...(host.mcp ? [host.mcp] : [])];
+      const entries = [host.manifest, ...host.marketplaces, host.skills, ...(host.mcp ? [host.mcp.file] : [])];
       for (const entry of entries) expect(yield* fs.exists(path.join(root, entry))).toBe(true);
     }
     for (const entry of ["src", "scripts", "tests", "evals", "tools", ".agents/skills", ".github", "node_modules", ".git"]) {

@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createCell } from "../../src/harness/cell";
-import { harnesses } from "../../src/harness/registry";
+import { codex } from "../../src/harness/codex";
 import { installShim } from "../../evals/shim";
 
 test("the shim records calls in the writable eval workspace with a filtered environment", () => Effect.runPromise(
@@ -11,7 +11,7 @@ test("the shim records calls in the writable eval workspace with a filtered envi
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const cell = yield* createCell(harnesses[1]);
+    const cell = yield* createCell(codex);
     const log = yield* installShim(cell);
     const status = yield* spawner.exitCode(ChildProcess.make("/bin/sh", ["-c", "composio --version"], {
       cwd: cell.cwd,

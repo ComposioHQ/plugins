@@ -1,5 +1,4 @@
 import { Effect, Schema } from "effect";
-import type { Harness } from "../harness/registry";
 import { manifestFields, type ManifestTree } from "./tree";
 
 export const stableVersion = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
@@ -26,6 +25,8 @@ const PackageManifest = Schema.fromJsonString(Schema.Struct({
   })),
 }));
 
+export type PackageManifest = typeof PackageManifest.Type;
+
 const file = "package.json";
 const lifecycleScript = /^(?:pre|post)?(?:install|prepare|pack|publish)$|^prepublishOnly$|^predependencies$|^dependencies$|^postdependencies$/;
 
@@ -41,14 +42,3 @@ export const checkPackageManifest = (tree: ManifestTree) => Effect.gen(function*
   }
   return pkg;
 });
-
-export const checkPiManifest = (tree: ManifestTree, host: Harness, pkg: typeof PackageManifest.Type | undefined) =>
-  Effect.gen(function* () {
-    const location = `pi ${host.manifest}`;
-    if (!(yield* tree.hasSharedSkills(pkg?.pi?.skills, host.skills))) {
-      tree.report(location, "expected exactly the shared skills/ directory");
-    }
-    if (pkg?.hooks !== undefined || pkg?.pi?.extensions !== undefined) {
-      tree.report(location, "remove executable hooks or extensions");
-    }
-  });

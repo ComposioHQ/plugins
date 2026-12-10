@@ -1,10 +1,11 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
 import { expect, test } from "bun:test";
 import { Effect, FileSystem, Schema } from "effect";
-import { harnesses, mcpUrls } from "../src/harness/registry";
+import { mcpUrls } from "../src/harness/plugin";
+import { harnesses } from "../src/harness/registry";
 
-test("Claude and Codex use their marketplace MCP endpoints and the rest use the general one", () => {
-  const urls = Object.fromEntries(harnesses.map(h => [h.id, h.mcpUrl]));
+test("each harness declares its hosted MCP capability", () => {
+  const urls = Object.fromEntries(harnesses.map(h => [h.id, h.mcp?.url ?? null]));
   expect(urls).toEqual({
     claude: mcpUrls.claude, codex: mcpUrls.openai, antigravity: mcpUrls.default, grok: mcpUrls.default, pi: null,
   });
@@ -33,8 +34,8 @@ test("five installable harnesses share the skill tree and expose their MCP capab
       if (host.mcp === null) {
         expect(host.id).toBe("pi");
       } else {
-        const { mcpServers: { composio } } = yield* decodeServer(yield* fs.readFileString(host.mcp));
-        expect<unknown>(composio.url ?? composio.serverUrl).toBe(host.mcpUrl);
+        const { mcpServers: { composio } } = yield* decodeServer(yield* fs.readFileString(host.mcp.file));
+        expect<unknown>(composio.url ?? composio.serverUrl).toBe(host.mcp.url);
       }
     }
   }).pipe(Effect.provide(BunServices.layer))));

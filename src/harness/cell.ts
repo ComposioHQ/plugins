@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
-import type { Harness } from "./registry";
+import type { Harness } from "./harness";
 
 export interface Cell {
   root: string;
@@ -34,7 +34,7 @@ export const createCell = (host: Harness) =>
         XDG_CACHE_HOME: path.join(home, ".cache"),
         LANG: "en_US.UTF-8",
         GIT_CONFIG_NOSYSTEM: "1",
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        ...host.environment,
         [host.configEnv]: configDir,
       },
     } satisfies Cell;

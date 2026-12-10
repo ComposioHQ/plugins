@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Path, PlatformError, Result, Schema } from "effect";
-import { plugin } from "../harness/registry";
+import { plugin } from "../harness/plugin";
 
 export const manifestFields = {
   name: Schema.optionalKey(Schema.String),

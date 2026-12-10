@@ -32,36 +32,13 @@ const fact = Schema.Struct({
 });
 const decodeFacts = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.Literals(headings), fact)));
 
-function sourcesFor(name: string, version: string): string[] {
-  const piDocs =
-    "https://raw.githubusercontent.com/earendil-works/pi/v" + version + "/packages/coding-agent/docs/";
-  const grokDocs =
-    "https://raw.githubusercontent.com/xai-org/grok-build/main/crates/codegen/xai-grok-pager/docs/user-guide/";
-  const sources: Record<string, string[]> = {
-    claude: ["plugins-reference", "plugins/cli-reference", "headless", "env-vars"].map(
-      (page) => "https://code.claude.com/docs/en/" + page + ".md",
-    ),
-    codex: [
-      "https://developers.openai.com/plugins/build/plugins.md",
-      "https://developers.openai.com/codex/noninteractive.md",
-      "https://developers.openai.com/codex/config-basic.md",
-      "https://developers.openai.com/codex/cli/reference.md",
-    ],
-    pi: ["packages", "skills", "cli", "mcp"].map((page) => piDocs + page + ".md"),
-    antigravity: ["build-plugins", "cli/headless"].map(
-      (page) => "https://antigravity.google/docs/" + page + ".md",
-    ),
-    grok: [
-      "https://raw.githubusercontent.com/xai-org/plugin-marketplace/main/README.md",
-      grokDocs + "09-plugins.md",
-      grokDocs + "14-headless-mode.md",
-    ],
-    opencode: ["plugins", "build/plugins", "skills", "mcp-servers", "cli/commands"].map(
-      (page) => "https://opencode.ai/docs/" + page + ".md",
-    ),
-  };
-  return sources[name];
-}
+const openCodeDocs = {
+  id: "opencode",
+  binary: "opencode",
+  docsSources: () => ["plugins", "build/plugins", "skills", "mcp-servers", "cli/commands"].map(
+    (page) => "https://opencode.ai/docs/" + page + ".md",
+  ),
+};
 
 export const modelAvailable = (listing: string) => Effect.gen(function* () {
   const available = listing
@@ -125,7 +102,7 @@ const runPi = (args: string[], input?: string) => Effect.gen(function* () {
   return result.stdout.toString("utf8").trim();
 }).pipe(Effect.scoped, Effect.timeout("240 seconds"));
 
-const extract = (name: string, sources: string[]) => Effect.gen(function* () {
+const extract = (name: string, sources: readonly string[]) => Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
   const pages = yield* Effect.forEach(sources, (url, index) => Effect.gen(function* () {
     const response = yield* client.get(url);
@@ -181,24 +158,27 @@ const main = Effect.gen(function* () {
   const stdio = yield* Stdio.Stdio;
   const args = yield* stdio.args;
   const root = path.resolve(import.meta.dir, "..");
-  const names: Record<string, string> = Object.fromEntries(harnesses.map((host) => [host.id, host.binary]));
-  names.opencode = "opencode";
+  const documented = [...harnesses, openCodeDocs];
   const check = args[0] === "--check";
   const selected = args.slice(check ? 1 : 0);
-  if (selected.some((name) => !Object.hasOwn(names, name))) {
-    return yield* new DocsRefreshError({
-      message: "Use docs:refresh [--check] [claude|codex|pi|antigravity|grok|opencode ...]",
-    });
-  }
+  const hosts = selected.length === 0 ? documented : yield* Effect.forEach(selected, (name) => {
+    const host = documented.find((item) => item.id === name);
+    return host
+      ? Effect.succeed(host)
+      : Effect.fail(new DocsRefreshError({
+          message: "Use docs:refresh [--check] [claude|codex|pi|antigravity|grok|opencode ...]",
+        }));
+  });
+
   const versions = yield* readLockedToolVersions(root);
   if (!check) yield* modelAvailable(yield* runPi(["--list-models", model.split("/")[1]]));
-  for (const name of selected.length ? selected : Object.keys(names)) {
-    const binary = names[name];
+  for (const host of hosts) {
+    const { id: name, binary } = host;
     const version = versions[binary];
     if (!version) return yield* new DocsRefreshError({ message: "Missing lockfile entry for " + binary });
     const document = path.resolve(root, "docs/harnesses", name + ".md");
     const existing = yield* fs.readFileString(document);
-    const sources = sourcesFor(name, version);
+    const sources = host.docsSources(version);
     if (check) {
       yield* checkDigest(existing, version, sources);
       continue;

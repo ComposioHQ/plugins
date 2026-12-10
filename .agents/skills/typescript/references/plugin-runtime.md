@@ -2,7 +2,7 @@
 
 ## Key files
 
-- `src/harness/registry.ts` declares native harness commands and plugin paths. `src/harness/install.ts` runs them.
+- `src/harness/harness.ts` defines the shared harness contract. Each harness directory owns its native commands, manifest checks, skill inventory, and transcript parser. `src/harness/registry.ts` lists the supported harnesses and `src/harness/install.ts` runs the shared install workflow.
 - `src/manifests/check.ts` parses and checks plugin manifests. `src/authoring/` contains skill scaffolding and linting.
 - `scripts/build-release-tree.ts` builds the static tree consumed by installation probes and publication.
 - `evals/scenarios/` contains evaluation case data. `evals/cli.ts` runs cases and writes reports.

@@ -1,20 +1,19 @@
 import { Effect } from "effect";
-import type { Harness } from "../src/harness/registry";
+import type { Harness } from "../src/harness/harness";
 import { EvalCaseFailed } from "./errors";
-import { observations } from "./streams/events";
 
 export type Environment = "cli" | "no-cli";
 
-function hasTriggerEvidence(host: Harness["id"], stream: string) {
+function hasTriggerEvidence(host: Harness, stream: string) {
   let loaded = false;
-  for (const event of observations(host, stream)) {
+  for (const event of host.observeRouting(stream)) {
     if (event === "load") loaded = true;
-    if (loaded && (host === "pi" || event === "mcp")) return true;
+    if (loaded && (host.mcp === null || event === "mcp")) return true;
   }
   return false;
 }
 
-export const grade = (host: Harness["id"], environment: Environment, stream: string, invoked: boolean) =>
+export const grade = (host: Harness, environment: Environment, stream: string, invoked: boolean) =>
   Effect.gen(function* () {
     if (environment === "cli" ? !invoked : !hasTriggerEvidence(host, stream))
       return yield* new EvalCaseFailed({ message: "no-trigger-evidence" });

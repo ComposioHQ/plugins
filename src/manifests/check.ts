@@ -1,12 +1,6 @@
-import { Console, Effect, Match, Schema, Stdio } from "effect";
+import { Console, Effect, Schema, Stdio } from "effect";
 import { harnesses } from "../harness/registry";
-import {
-  checkAntigravityManifest,
-  checkMarketplacePlugin,
-  localMarketplacePath,
-  stringMarketplacePath,
-} from "./native";
-import { checkPackageManifest, checkPiManifest } from "./package";
+import { checkPackageManifest } from "./package";
 import { openManifestTree } from "./tree";
 
 export { stableVersion } from "./package";
@@ -25,13 +19,7 @@ export const checkManifests = (directory: string) => Effect.gen(function* () {
   yield* tree.checkSkills;
 
   for (const host of harnesses) {
-    yield* Match.value(host.id).pipe(
-      Match.when("pi", () => checkPiManifest(tree, host, pkg)),
-      Match.when("antigravity", () => checkAntigravityManifest(tree, host, pkg?.version)),
-      Match.when("codex", () => checkMarketplacePlugin(tree, host, pkg?.version, localMarketplacePath)),
-      Match.whenOr("claude", "grok", () => checkMarketplacePlugin(tree, host, pkg?.version, stringMarketplacePath)),
-      Match.exhaustive,
-    );
+    yield* host.checkManifest(tree, pkg);
   }
 
   yield* tree.checkPluginFiles;

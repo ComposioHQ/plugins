@@ -1,11 +1,10 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
 import { expect, test } from "bun:test";
 import { Effect, FileSystem, Path } from "effect";
+import { claude } from "../src/harness/claude";
 import { createCell } from "../src/harness/cell";
 import { installAndList } from "../src/harness/install";
 import { harnesses } from "../src/harness/registry";
-
-const claude = harnesses[0]!;
 
 test("cells have independent homes and working directories and are removed when their scope closes", () =>
   Effect.runPromise(Effect.gen(function* () {
@@ -25,7 +24,7 @@ test("cells have independent homes and working directories and are removed when 
   }).pipe(Effect.provide(BunServices.layer))));
 
 test("each harness uses its native installation commands", () => {
-  expect(harnesses.map(host => host.install("/source"))).toEqual([
+  expect(harnesses.map(host => host.installCommands("/source"))).toEqual([
     [["plugin", "marketplace", "add", "/source"], ["plugin", "install", "composio@composio-plugins"]],
     [["plugin", "marketplace", "add", "/source"], ["plugin", "add", "composio@composio-plugins"]],
     [["install", "/source"]],
