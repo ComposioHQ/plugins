@@ -125,6 +125,10 @@ case "$1" in
   plugin) printf '%s\\n' 'Skills (1) composio' ;;
   -p)
     test "$6" = --model
+    if [ "$7" = incomplete-model ]; then
+      printf '%s\\n' '{"type":"system","subtype":"init"}'
+      exit 0
+    fi
     test "$7" = fixture-model
     if command -v composio >/dev/null 2>&1; then
       composio search fixture >/dev/null
@@ -182,5 +186,18 @@ esac
           })),
         );
       }
+
+      const outcome = yield* runCell(claude, ".", "no-cli", { ...task, shouldTrigger: false }, "incomplete-model").pipe(
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({
+              PATH: `${tmp}:/usr/bin:/bin`,
+              ANTHROPIC_API_KEY: "fixture-key",
+            }),
+          ),
+        ),
+      );
+
+      expect(outcome).toEqual({ status: "failed", reason: "incomplete-host-turn" });
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   ));

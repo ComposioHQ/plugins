@@ -37,6 +37,35 @@ export function hasAuthenticationError(stderr: string, stdout: string): boolean 
   return false;
 }
 
+export function hasCompletedTurn(host: Harness["id"], stream: string): boolean {
+  const transcript = events(stream);
+
+  switch (host) {
+    case "claude":
+    case "grok":
+      return transcript.some((event) => event.type === "result" && event.is_error === false);
+    case "codex":
+      return transcript.some((event) => event.type === "turn.completed");
+    case "antigravity":
+      return transcript.some((event) => event.event === "result" && object(event.result).status === "SUCCESS");
+    case "pi": {
+      let completed = false;
+
+      for (const event of transcript) {
+        if (event.type === "agent_end" && Array.isArray(event.messages)) {
+          const last = object(event.messages.at(-1));
+
+          completed = last.role === "assistant" && (last.stopReason === "stop" || last.stopReason === "length");
+        }
+
+        if (event.type === "agent_settled") return completed && event.aborted === false;
+      }
+
+      return false;
+    }
+  }
+}
+
 const readCredential = (names: readonly string[]) =>
   Effect.gen(function* () {
     for (const name of names) {
@@ -94,15 +123,16 @@ export const runCell = (host: Harness, source: string, environment: Environment,
       if (log !== undefined) invoked = yield* fs.exists(log);
 
       const output = result.stdout.toString();
+      const completed = result.exitCode === 0 && hasCompletedTurn(host.id, output);
 
-      if (result.exitCode !== 0) {
+      if (!completed) {
         if (!invoked && hasAuthenticationError(result.stderr.toString(), output))
           return yield* new HarnessUnavailable({ message: "host-authentication " + primaryCredential });
 
-        return yield* new EvalCaseFailed({ message: "host-exit " + result.exitCode });
+        return yield* new EvalCaseFailed({
+          message: result.exitCode === 0 ? "incomplete-host-turn" : "host-exit " + result.exitCode,
+        });
       }
-
-      if (events(output).next().done) return yield* new EvalCaseFailed({ message: "missing-host-transcript" });
 
       yield* grade(host, environment, output, invoked, task.shouldTrigger);
     }),
