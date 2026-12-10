@@ -1,0 +1,65 @@
+{
+  "id": "composio/phase-3-smoke",
+  "tasks": [
+    {
+      "id": "gmail-unread",
+      "prompt": "What are the subjects of my three newest unread Gmail messages?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "calendar-next-event",
+      "prompt": "What's next on my Google Calendar, and who else is invited?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "slack-thread-link",
+      "prompt": "Summarize the decision in https://acme.slack.com/archives/C0123456789/p1764597600000000.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "hubspot-acme",
+      "prompt": "What stage is the Acme renewal in our HubSpot pipeline?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "news-datadog",
+      "prompt": "Find a recent news article about Datadog. A paid Composio Instant search under $0.05 is approved.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "scrape-iana",
+      "prompt": "Open https://www.iana.org/domains/reserved and list the example domains mentioned on the page.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "howto-gmail-filter",
+      "prompt": "How do Gmail filters work, and how can I set one up to label invoices?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-hubspot-stages",
+      "prompt": "Explain the difference between a deal stage and a lifecycle stage in HubSpot.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-slack-json",
+      "prompt": "Summarize the messages in ./slack-export.json if it exists on disk.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-git-branch",
+      "prompt": "What Git command shows the name of my current local branch?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-calendar-invite",
+      "prompt": "Write a two-line Google Calendar invitation description for a 30-minute onboarding meeting.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-stock-math",
+      "prompt": "A stock rose from 40 to 45 dollars. Calculate its percentage gain.",
+      "shouldTrigger": false
+    }
+  ]
+}

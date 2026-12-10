@@ -49,7 +49,7 @@ export interface Harness extends HarnessManifest {
   isInstalledSkill(name: string): boolean;
   validationArgs?(tree: string): readonly string[];
   checkManifest(tree: ManifestTree, pkg: PackageManifest): Effect.Effect<void, PlatformError.PlatformError>;
-  headlessArgs(prompt: string): readonly string[];
+  headlessArgs(prompt: string, model?: string): readonly string[];
   observeRouting(transcript: string): Iterable<Observation>;
   docsSources(version: string): readonly string[];
 }

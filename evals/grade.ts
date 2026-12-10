@@ -16,8 +16,21 @@ function hasTriggerEvidence(host: Harness, stream: string) {
   return false;
 }
 
-export const grade = (host: Harness, environment: Environment, stream: string, invoked: boolean) =>
+export const grade = (
+  host: Harness,
+  environment: Environment,
+  stream: string,
+  invoked: boolean,
+  shouldTrigger = true,
+) =>
   Effect.gen(function* () {
+    if (!shouldTrigger) {
+      if (invoked || !host.observeRouting(stream)[Symbol.iterator]().next().done)
+        return yield* new EvalCaseFailed({ message: "unexpected-trigger" });
+
+      return;
+    }
+
     if (environment === "cli" ? !invoked : !hasTriggerEvidence(host, stream))
       return yield* new EvalCaseFailed({ message: "no-trigger-evidence" });
   });

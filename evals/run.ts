@@ -9,6 +9,7 @@ import { gradePaidWebSearch } from "./grade-paid-web-search";
 import { capture } from "../src/process";
 import paidWebSearch from "./scenarios/paid-web-search.json";
 import { installShim } from "./shim";
+import type { EvalTask } from "./suites";
 import { events, object } from "../src/harness/transcript";
 
 export type Outcome = { status: "blocked" | "failed"; reason: string } | { status: "passed"; reason?: never };
@@ -47,7 +48,7 @@ const readCredential = (names: readonly string[]) =>
     return Option.none<Redacted.Redacted<string>>();
   });
 
-export const runCell = (host: Harness, source: string, environment: Environment, prompt: string) =>
+export const runCell = (host: Harness, source: string, environment: Environment, task: EvalTask, model?: string) =>
   Effect.scoped(
     Effect.gen(function* () {
       const [primaryCredential] = host.credentials;
@@ -70,7 +71,7 @@ export const runCell = (host: Harness, source: string, environment: Environment,
       if (environment === "cli") log = yield* installShim(cell);
 
       const result = yield* capture(
-        ChildProcess.make(installed.binary, host.headlessArgs(prompt), {
+        ChildProcess.make(installed.binary, host.headlessArgs(task.prompt, model), {
           cwd: cell.cwd,
           env: { ...cell.env, [primaryCredential]: credential.value },
           stdin: "ignore",
@@ -101,7 +102,9 @@ export const runCell = (host: Harness, source: string, environment: Environment,
         return yield* new EvalCaseFailed({ message: "host-exit " + result.exitCode });
       }
 
-      yield* grade(host, environment, output, invoked);
+      if (events(output).next().done) return yield* new EvalCaseFailed({ message: "missing-host-transcript" });
+
+      yield* grade(host, environment, output, invoked, task.shouldTrigger);
     }),
   ).pipe(
     Effect.as<Outcome>({ status: "passed" }),

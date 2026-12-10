@@ -32,6 +32,10 @@ To add a harness, implement `Harness` in a new directory, register it, and add i
 
 Run `bun run eval --id composio/triggers --ref HEAD --variant concise` to compare the committed skill, local edits and an alternative description. Live evals use provider credentials and incur model usage. The runner prints the path to its results.
 
+Run `bun run eval --id composio/phase-3-smoke --harness claude --model haiku --env cli --ref main` for a 12-task smoke check. Use `composio/phase-3-benchmark` for the full set of 28 app tasks, 28 live web tasks and 42 negative tasks. Use `--env no-cli` to check routing without the CLI and `--variant prefer-composio` to include the experimental skill. The Phase 3 suites default to one repeat per task. The `--model` override requires a Claude or Codex harness selection.
+
+The local runner scores routing evidence from the CLI shim and harness events. It reports positive and negative results separately. The JSON report identifies blocked tasks, which do not contribute to the completed count.
+
 Run `bun run eval --id composio/paid-web-search` with a signed-in Composio CLI to test catalog discovery. It issues one unfiltered Stripe news search and prints the tools and published rates it found. The regression tracks known web-search tools from Exa, Parallel, and Tavily. Any two providers pass if discovery surfaces their search tools and includes a USD rate per request or search in each tool’s Instant pricing. The command exits 1 for a discovery or pricing miss and 2 if the check could not run. It makes no model calls and executes no provider tools.
 
 ## Releases

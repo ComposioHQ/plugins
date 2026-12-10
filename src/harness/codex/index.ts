@@ -108,7 +108,7 @@ export const codex: Harness = {
     ["plugin", "marketplace", "add", source],
     ["plugin", "add", qualified],
   ],
-  headlessArgs: (prompt) => [
+  headlessArgs: (prompt, model) => [
     "exec",
     "--json",
     "--sandbox",
@@ -116,6 +116,7 @@ export const codex: Harness = {
     "--skip-git-repo-check",
     "-c",
     "allow_login_shell=false",
+    ...(model === undefined ? [] : ["--model", model]),
     prompt,
   ],
   listSkills,

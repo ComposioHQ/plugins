@@ -21,12 +21,13 @@ export const claude: Harness = {
     ["plugin", "install", qualified],
   ],
   validationArgs: (tree) => ["plugin", "validate", tree, "--strict"],
-  headlessArgs: (prompt) => [
+  headlessArgs: (prompt, model) => [
     "-p",
     prompt,
     "--output-format",
     "stream-json",
     "--verbose",
+    ...(model === undefined ? [] : ["--model", model]),
     "--allowedTools",
     "Bash(composio:*)",
     "Skill",
