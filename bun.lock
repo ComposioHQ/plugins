@@ -9,6 +9,7 @@
         "@oxlint/plugins": "1.96.0",
         "@stylistic/eslint-plugin": "6.0.1",
         "@types/bun": "1.4.5",
+        "@voila.dev/effect-bun-test": "4.0.4",
         "effect": "4.2.0",
         "oxfmt": "0.82.0",
         "oxlint": "1.96.0",
@@ -191,6 +192,8 @@
     "@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.0.2", "", { "os": "win32", "cpu": "arm64" }, "sha512-Gyl1Vy6OsWesLzmq+EP0Fb7b4Nid5232AvcA2SFcdYreldpNtYFFofPjnt62y9hQy7VTaZp65ICJjuAQRaVcIQ=="],
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
+
+    "@voila.dev/effect-bun-test": ["@voila.dev/effect-bun-test@4.0.4", "", { "peerDependencies": { "@types/bun": ">=1.4.0", "effect": "^4.0.3" }, "optionalPeers": ["@types/bun"] }, "sha512-0uOIAi01LNxragja+yMgQQRfH29B6FINY5LYEnPYs/p1snqrKVeIBH8Fo1OTGyMr2jz2DuWmYuOxcByDt671LQ=="],
 
     "acorn": ["acorn@8.19.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw=="],
 

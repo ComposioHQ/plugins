@@ -1,5 +1,5 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
-import { expect, test } from "bun:test";
+import { expect, layer } from "@voila.dev/effect-bun-test";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess } from "effect/process";
 import { userInfo } from "node:os";
@@ -10,33 +10,30 @@ import { pi } from "../src/harness/pi";
 import { harnesses } from "../src/harness/registry";
 import { capture } from "../src/process";
 
-test("cells have independent homes and working directories and are removed when their scope closes", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
+layer(BunServices.layer, { excludeTestServices: true })((it) => {
+  it.effect(
+    "cells have independent homes and working directories and are removed when their scope closes",
+    Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const roots = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const first = yield* createCell(claude);
+      const createCells = Effect.fnUntraced(function* () {
+        const first = yield* createCell(claude);
 
-          yield* fs.writeFileString(path.join(first.home, "previous"), "1");
-          const second = yield* createCell(claude);
+        yield* fs.writeFileString(path.join(first.home, "previous"), "1");
+        const second = yield* createCell(claude);
 
-          expect(second.cwd).not.toBe(first.cwd);
-          expect(yield* fs.exists(path.join(second.home, "previous"))).toBe(false);
-          return [first.root, second.root];
-        }),
-      );
+        expect(second.cwd).not.toBe(first.cwd);
+        expect(yield* fs.exists(path.join(second.home, "previous"))).toBe(false);
+        return [first.root, second.root];
+      }, Effect.scoped);
 
-      for (const root of roots) {
-        expect(yield* fs.exists(root)).toBe(false);
-      }
-    }).pipe(Effect.provide(BunServices.layer)),
-  ));
+      expect(yield* Effect.filter(yield* createCells(), (root) => fs.exists(root))).toEqual([]);
+    }),
+  );
 
-test("Claude cells on macOS keep the real HOME for Keychain while isolating config and XDG dirs", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
+  it.effect(
+    "Claude cells on macOS keep the real HOME for Keychain while isolating config and XDG dirs",
+    Effect.fnUntraced(function* () {
       const claudeCell = yield* createCell(claude);
       const piCell = yield* createCell(pi);
 
@@ -62,28 +59,28 @@ test("Claude cells on macOS keep the real HOME for Keychain while isolating conf
       } else {
         expect(claudeCell.env.HOME).toBe(claudeCell.home);
       }
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ));
+    }),
+  );
 
-test("each harness uses its native installation commands", () => {
-  expect(harnesses.map((host) => host.installCommands("/source"))).toEqual([
-    [
-      ["plugin", "marketplace", "add", "/source"],
-      ["plugin", "install", "composio@composio-plugins"],
-    ],
-    [
-      ["plugin", "marketplace", "add", "/source"],
-      ["plugin", "add", "composio@composio-plugins"],
-    ],
-    [["install", "/source"]],
-    [["plugin", "install", "/source"]],
-    [["plugin", "install", "/source", "--trust"]],
-  ]);
-});
+  it("each harness uses its native installation commands", () => {
+    expect(harnesses.map((host) => host.installCommands("/source"))).toEqual([
+      [
+        ["plugin", "marketplace", "add", "/source"],
+        ["plugin", "install", "composio@composio-plugins"],
+      ],
+      [
+        ["plugin", "marketplace", "add", "/source"],
+        ["plugin", "add", "composio@composio-plugins"],
+      ],
+      [["install", "/source"]],
+      [["plugin", "install", "/source"]],
+      [["plugin", "install", "/source", "--trust"]],
+    ]);
+  });
 
-test("an absent binary and a version mismatch give different blocked reasons", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
+  it.effect(
+    "an absent binary and a version mismatch give different blocked reasons",
+    Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const cell = yield* createCell(claude);
@@ -100,12 +97,12 @@ test("an absent binary and a version mismatch give different blocked reasons", (
         status: "blocked",
         reason: "host-version-mismatch",
       });
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ));
+    }),
+  );
 
-test("missing skills report the actual listing even if the plugin name matches", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
+  it.effect(
+    "missing skills report the actual listing even if the plugin name matches",
+    Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const cell = yield* createCell(claude);
@@ -128,12 +125,12 @@ esac
         reason: "skill-count-mismatch",
         detail: expect.stringContaining("Skills (1)  unrelated"),
       });
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ));
+    }),
+  );
 
-test("pi finds its probe response among other output lines and refuses output without one", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
+  it.effect(
+    "pi finds its probe response among other output lines and refuses output without one",
+    Effect.fnUntraced(function* () {
       const cell = yield* createCell(pi);
 
       const listing = (detail: string) => pi.listSkills({ binary: "pi", cell, run: () => Effect.succeed(detail) });
@@ -152,5 +149,6 @@ test("pi finds its probe response among other output lines and refuses output wi
 
       expect((yield* listing("Loading extensions\n" + response + "\n")).names).toEqual(["skill:composio"]);
       expect(yield* Effect.flip(listing("Loading extensions\n"))).toMatchObject({ _tag: "HarnessInstallError" });
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ));
+    }),
+  );
+});

@@ -129,6 +129,22 @@
           }
         ]
       }
+    },
+    {
+      "files": ["tests/**/*.{ts,tsx}", "**/*.{test,spec}.{ts,tsx}"],
+      "rules": {
+        "eslint-js/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "MemberExpression[object.name='Effect']:matches([computed=false][property.name='gen'], [computed=true][property.value='gen'])",
+            "message": "Pass Effect.fnUntraced(function* () { ... }) to it.effect or it.live from @voila.dev/effect-bun-test."
+          },
+          {
+            "selector": "MemberExpression[object.name='Effect']:matches([computed=false][property.name=/^run/], [computed=true][property.value=/^run/])",
+            "message": "Run Effects through it.effect or it.live from @voila.dev/effect-bun-test."
+          }
+        ]
+      }
     }
   ]
 }

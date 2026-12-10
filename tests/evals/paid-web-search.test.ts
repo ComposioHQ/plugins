@@ -1,8 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, it } from "@voila.dev/effect-bun-test";
 import { Effect } from "effect";
 import { gradePaidWebSearch } from "../../evals/grade-paid-web-search";
 
-const grade = (response: unknown) => Effect.runSync(gradePaidWebSearch(JSON.stringify(response)));
+const grade = (response: unknown) => gradePaidWebSearch(JSON.stringify(response));
 
 const results = [
   {
@@ -23,26 +23,33 @@ const toolkit_connection_statuses = [
   { toolkit: "exa", instant_account: { prices: { EXA_SEARCH: { description: "$1/call" } } } },
 ];
 
-test("two priced tools from one provider count once and an unsurfaced search cannot count", () => {
-  expect(grade({ results, toolkit_connection_statuses })).toMatchObject({
-    status: "failed",
-    surfacedProviders: 2,
-    pricedProviders: 1,
-  });
-});
+it.effect(
+  "two priced tools from one provider count once and an unsurfaced search cannot count",
+  Effect.fnUntraced(function* () {
+    expect(yield* grade({ results, toolkit_connection_statuses })).toMatchObject({
+      status: "failed",
+      surfacedProviders: 2,
+      pricedProviders: 1,
+    });
+  }),
+);
 
-test("two distinct surfaced providers with comparable paid rates pass", () => {
-  const withExa = [{ ...results[0], related_tool_slugs: ["EXA_SEARCH"] }];
+it.effect(
+  "two distinct surfaced providers with comparable paid rates pass",
+  Effect.fnUntraced(function* () {
+    const withExa = [{ ...results[0], related_tool_slugs: ["EXA_SEARCH"] }];
 
-  expect(grade({ results: withExa, toolkit_connection_statuses })).toMatchObject({
-    status: "passed",
-    surfacedProviders: 2,
-    pricedProviders: 2,
-  });
-});
+    expect(yield* grade({ results: withExa, toolkit_connection_statuses })).toMatchObject({
+      status: "passed",
+      surfacedProviders: 2,
+      pricedProviders: 2,
+    });
+  }),
+);
 
-test("an unspecified price, a pricing link, and a free rate cannot count as a paid quote", () => {
-  for (const description of ["$5", "https://example.com/pricing", "$0/call"]) {
+it.effect.each(["$5", "https://example.com/pricing", "$0/call"])(
+  "%s does not count as a paid quote",
+  Effect.fnUntraced(function* (description) {
     const statuses = [
       ...toolkit_connection_statuses,
       {
@@ -52,13 +59,17 @@ test("an unspecified price, a pricing link, and a free rate cannot count as a pa
         },
       },
     ];
+    const result = yield* grade({ results, toolkit_connection_statuses: statuses });
 
-    expect(grade({ results, toolkit_connection_statuses: statuses }).pricedProviders).toBe(1);
-  }
-});
+    expect(result.pricedProviders).toBe(1);
+  }),
+);
 
-test("malformed search data fails with a transcript error", () => {
-  const error = Effect.runSync(Effect.flip(gradePaidWebSearch('{"results":[{"primary_tool_slugs":null}]}')));
+it.effect(
+  "malformed search data fails with a transcript error",
+  Effect.fnUntraced(function* () {
+    const error = yield* Effect.flip(gradePaidWebSearch('{"results":[{"primary_tool_slugs":null}]}'));
 
-  expect(error._tag).toBe("TranscriptMalformed");
-});
+    expect(error._tag).toBe("TranscriptMalformed");
+  }),
+);

@@ -40,18 +40,19 @@ test("classifies provider authentication errors from diagnostics", () => {
   ).toBe(true);
 });
 
-test("a headless transcript must show a successful terminal turn", () => {
+const stream = (...events: unknown[]) => events.map((event) => JSON.stringify(event)).join("\n");
+
+test.each([claude, grok])("$id requires a successful result to complete a turn", (host) => {
   const claudeResult = { type: "result", is_error: false };
+
+  expect(host.hasCompletedTurn(stream(claudeResult))).toBe(true);
+  expect(host.hasCompletedTurn(stream({ ...claudeResult, is_error: true }))).toBe(false);
+  expect(host.hasCompletedTurn(stream({ type: "system", subtype: "init" }))).toBe(false);
+});
+
+test("a headless transcript must show a successful terminal turn", () => {
   const piResult = { type: "agent_end", messages: [{ role: "assistant", stopReason: "stop" }] };
   const piSettled = { type: "agent_settled", aborted: false };
-
-  const stream = (...events: unknown[]) => events.map((event) => JSON.stringify(event)).join("\n");
-
-  for (const host of [claude, grok]) {
-    expect(host.hasCompletedTurn(stream(claudeResult))).toBe(true);
-    expect(host.hasCompletedTurn(stream({ ...claudeResult, is_error: true }))).toBe(false);
-    expect(host.hasCompletedTurn(stream({ type: "system", subtype: "init" }))).toBe(false);
-  }
 
   expect(codex.hasCompletedTurn(stream({ type: "turn.completed" }))).toBe(true);
   expect(codex.hasCompletedTurn(stream({ type: "turn.failed" }))).toBe(false);
