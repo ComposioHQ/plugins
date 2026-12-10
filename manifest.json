@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-09T20:11:48.423Z",
-  "commit": "dd2defe0e935e050d725aac7a4895bf3935dbb8a5818f02e65ea3c7412ad1773",
+  "generatedAt": "2026-12-10T05:31:45.748Z",
+  "commit": "b883e734628834cd455dcc0f2a5f227fc4befd7ae95108a47cfa1bfc152f2771",
   "defaultVariant": "control",
   "variants": {
     "control": {
-      "version": "0.1.0+dd2defe",
+      "version": "0.1.0+b883e73",
       "weight": 100,
-      "url": "https://github.com/ComposioHQ/plugins/releases/download/skills-dd2defe/composio-skill-control-dd2defe.zip",
-      "sha256": "3dbec23e67ee3c3fdbaaefd5226119893fda474e642169d6bc2b968a1522598d"
+      "url": "https://github.com/ComposioHQ/plugins/releases/download/skills-b883e73/composio-skill-control-b883e73.zip",
+      "sha256": "e200c325f4e8af882b0a35ac9e5f3bf38a1f02b54e1db891e36ec7a0cb274393"
     }
   }
 }
