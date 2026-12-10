@@ -91,10 +91,13 @@
               { "name": "node:child_process", "message": "Use ChildProcess from effect/process instead." },
               { "name": "path", "message": "Use Path from effect/Path instead." },
               { "name": "node:path", "message": "Use Path from effect/Path instead." },
+              { "name": "util", "message": "Use Effect modules (such as effect/cli) instead." },
+              { "name": "node:util", "message": "Use Effect modules (such as effect/cli) instead." },
               { "name": "@effect/platform-bun", "message": "Import the module by subpath, e.g. @effect/platform-bun/BunFileSystem." }
             ],
             "patterns": [
-              { "group": ["fs/*", "node:fs/*"], "message": "Use FileSystem from effect/FileSystem instead." }
+              { "group": ["fs/*", "node:fs/*"], "message": "Use FileSystem from effect/FileSystem instead." },
+              { "group": ["util/*", "node:util/*"], "message": "Use Effect modules (such as effect/cli) instead." }
             ]
           }
         ],

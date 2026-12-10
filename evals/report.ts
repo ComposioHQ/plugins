@@ -13,12 +13,21 @@ export type Row = Outcome & {
   arm: string;
   environment: Environment;
   repeat: number;
+  task: string;
+  shouldTrigger: boolean;
 };
 
 export const saveReport = (
   file: string,
   staged: string,
-  data: { scenario: string; ref: string; repeats: number; arms: ReadonlyArray<Arm>; rows: ReadonlyArray<Row> },
+  data: {
+    scenario: string;
+    ref: string;
+    model?: string;
+    repeats: number;
+    arms: ReadonlyArray<Arm>;
+    rows: ReadonlyArray<Row>;
+  },
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -28,7 +37,9 @@ export const saveReport = (
   });
 
 export const reportOutcome = (row: Row) =>
-  Console.log([row.host, row.environment, row.arm, row.repeat, row.status, row.reason].filter(Boolean).join(" "));
+  Console.log(
+    [row.host, row.environment, row.task, row.arm, row.repeat, row.status, row.reason].filter(Boolean).join(" "),
+  );
 
 export const reportComparison = (
   host: string,
@@ -37,18 +48,24 @@ export const reportComparison = (
   rows: ReadonlyArray<Row>,
 ) =>
   Effect.gen(function* () {
-    const counts = arms.map((arm) => {
-      const matching = rows.filter(
-        (row) => row.host === host && row.environment === environment && row.arm === arm.name,
-      );
+    const matching = rows.filter((row) => row.host === host && row.environment === environment);
 
-      return {
-        arm: arm.name,
-        hash: arm.hash,
-        passed: matching.filter((row) => row.status === "passed").length,
-        completed: matching.filter((row) => row.status !== "blocked").length,
-      };
-    });
+    for (const shouldTrigger of [true, false]) {
+      const tasks = matching.filter((row) => row.shouldTrigger === shouldTrigger);
 
-    yield* Console.log(host, environment, summarize(counts));
+      if (!tasks.length) continue;
+
+      const counts = arms.map((arm) => {
+        const armRows = tasks.filter((row) => row.arm === arm.name);
+
+        return {
+          arm: arm.name,
+          hash: arm.hash,
+          passed: armRows.filter((row) => row.status === "passed").length,
+          completed: armRows.filter((row) => row.status !== "blocked").length,
+        };
+      });
+
+      yield* Console.log(host, environment, shouldTrigger ? "positive" : "negative", summarize(counts));
+    }
   });

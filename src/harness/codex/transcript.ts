@@ -41,3 +41,7 @@ export function* observeRouting(stream: string): Generator<Observation> {
     }
   }
 }
+
+export function hasCompletedTurn(stream: string): boolean {
+  return events(stream).some((event) => event.type === "turn.completed");
+}

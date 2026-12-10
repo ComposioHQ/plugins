@@ -1,0 +1,496 @@
+{
+  "id": "composio/phase-3-benchmark",
+  "defaultRepeats": 1,
+  "tasks": [
+    {
+      "id": "gmail-unread",
+      "prompt": "What are the subjects of my three newest unread Gmail messages?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "gmail-flight",
+      "prompt": "Find the flight confirmation from British Airways in my Gmail and give me the departure time.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "gmail-invoice",
+      "prompt": "Find the most recent invoice in my Gmail from Figma and tell me the total.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "gmail-client-reply",
+      "prompt": "Did Priya reply to my Gmail thread about the revised estimate? Summarize her latest reply.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "gmail-newsletter",
+      "prompt": "Find the last issue of the Pragmatic Engineer newsletter in my Gmail and give me its title.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "gmail-attachment",
+      "prompt": "Which attachment came with the last Gmail message from my accountant?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "gmail-follow-up",
+      "prompt": "Find my most recent Gmail thread with Alex about onboarding and draft a follow-up without sending it.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "calendar-next-event",
+      "prompt": "What's next on my Google Calendar, and who else is invited?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "calendar-free-afternoon",
+      "prompt": "When am I free for a 30-minute call tomorrow afternoon on my Google Calendar?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "calendar-interview",
+      "prompt": "Find the Google Calendar invite for Morgan's interview and give me the meeting link.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "calendar-launch",
+      "prompt": "What day is the next launch review on my Google Calendar?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "calendar-double-bookings",
+      "prompt": "Look at my Google Calendar for next Tuesday and flag overlapping meetings.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "calendar-current-week",
+      "prompt": "How many meetings with the design team are on my Google Calendar this week?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "calendar-location",
+      "prompt": "What's the location on my latest Google Calendar invite for the leadership offsite?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "slack-thread-link",
+      "prompt": "Summarize the decision in https://acme.slack.com/archives/C0123456789/p1764597600000000.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "slack-release-blockers",
+      "prompt": "Look up the latest release blockers mentioned in our Slack #engineering channel.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "slack-oncall",
+      "prompt": "Who took over on-call according to this morning's post in our Slack #ops channel?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "slack-design-file",
+      "prompt": "Find the design file that Maya shared yesterday in our Slack #design channel.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "slack-support",
+      "prompt": "List the open questions from the last rollout thread in our Slack #support channel.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "slack-announcement",
+      "prompt": "Find the most recent company all-hands announcement in our Slack and give me the message link.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "slack-project-owner",
+      "prompt": "What did my team decide in Slack about who owns the billing migration?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "hubspot-acme",
+      "prompt": "What stage is the Acme renewal in our HubSpot pipeline?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "hubspot-deal-owner",
+      "prompt": "Who owns the most recently updated deal in our HubSpot sales pipeline?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "hubspot-close-dates",
+      "prompt": "List the deals in our HubSpot pipeline scheduled to close this month.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "hubspot-meeting-note",
+      "prompt": "Find the most recent meeting note on the Globex company record in our HubSpot.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "hubspot-contact",
+      "prompt": "Which contact is marked as the primary contact for the Umbrella account in our HubSpot?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "hubspot-new-leads",
+      "prompt": "How many leads were created in our HubSpot this week?",
+      "shouldTrigger": true
+    },
+    {
+      "id": "hubspot-stalled",
+      "prompt": "Find deals in our HubSpot pipeline that haven't been updated in 30 days.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "news-stripe",
+      "prompt": "Find a recent news article about Stripe and give me the headline, date, and link.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "news-eu-ai-act",
+      "prompt": "What changed recently in the EU AI Act rollout? Link the latest dated coverage.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "news-cloudflare",
+      "prompt": "Find the most recent news about a Cloudflare product launch and link the announcement.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "news-nasa",
+      "prompt": "Find recent news about NASA's Artemis program and cite the original announcement.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "news-datadog",
+      "prompt": "Find a recent news article about Datadog. A paid search under $0.05 is approved.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "news-solar",
+      "prompt": "Look up a current news story about utility-scale solar in Spain and give me its source.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "news-browser",
+      "prompt": "What did Mozilla announce most recently about Firefox? Include the announcement date and source.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "scrape-iana",
+      "prompt": "Open https://www.iana.org/domains/reserved and list the example domains mentioned on the page.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "scrape-python",
+      "prompt": "Look up the current version shown on https://www.python.org/downloads/ and link the release.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "scrape-bun",
+      "prompt": "Read https://bun.com/docs/installation and pull out the commands it currently lists for macOS and Linux.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "scrape-status",
+      "prompt": "Read https://www.githubstatus.com/ and summarize the most recent incident shown.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "scrape-rust",
+      "prompt": "Pull the stable release version and date from https://www.rust-lang.org/tools/install if the page lists them.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "scrape-http",
+      "prompt": "Fetch https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429 and summarize its current Retry-After guidance.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "scrape-zip",
+      "prompt": "Extract the current downloads listed at https://www.7-zip.org/download.html for macOS.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "company-notion",
+      "prompt": "Look up Notion's current company information and find its headquarters and official website.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "company-linear",
+      "prompt": "Find Linear's latest publicly reported funding round, including the amount and a source.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "company-figma",
+      "prompt": "Look up Figma's current leadership and cite the public source you used.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "company-vercel",
+      "prompt": "Find Vercel's public company profile and report its founding year and current headquarters.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "company-duolingo",
+      "prompt": "Look up Duolingo's latest earnings release and return the reporting period and revenue with a source.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "company-sentry",
+      "prompt": "Find a public company profile for Sentry that lists its headquarters and industry.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "company-shopify",
+      "prompt": "Look up the official investor relations site for Shopify and find its next announced earnings date.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "stock-apple",
+      "prompt": "What's the latest available price for AAPL? Include the quote time and currency.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "stock-microsoft",
+      "prompt": "Look up Microsoft's latest closing share price and the trading date.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "stock-nvidia",
+      "prompt": "Look up the latest available NVDA quote and its change from the previous close.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "stock-shopify",
+      "prompt": "Find the latest closing price for SHOP on the Toronto Stock Exchange, in CAD.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "stock-alphabet",
+      "prompt": "What's the current quoted price of Alphabet Class A shares? Include the ticker and quote time.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "stock-spotify",
+      "prompt": "Find Spotify's most recent closing price and link the quote source.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "stock-adobe",
+      "prompt": "Compare the latest price of Adobe shares with the previous close using current market data.",
+      "shouldTrigger": true
+    },
+    {
+      "id": "howto-gmail-filter",
+      "prompt": "How do Gmail filters work, and how can I set one up to label invoices?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-calendar-sharing",
+      "prompt": "How can I share a Google Calendar with a coworker as read-only?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-slack-unreads",
+      "prompt": "How does marking a Slack channel unread work?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-hubspot-stages",
+      "prompt": "Explain the difference between a deal stage and a lifecycle stage in HubSpot.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-notion-database",
+      "prompt": "Give me a general walkthrough of creating a linked database view in Notion.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-github-pr",
+      "prompt": "What's the difference between closing and merging a GitHub pull request?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-linear-status",
+      "prompt": "Explain how issue statuses and cycles differ in Linear.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-drive-permissions",
+      "prompt": "What does commenter access usually allow in Google Drive?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-stripe-invoice",
+      "prompt": "Explain the difference between a Stripe invoice and a payment link.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-outlook-rule",
+      "prompt": "How do email rules and categories differ in Outlook?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-jira-epic",
+      "prompt": "What is an epic in Jira, and how is it different from a story?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-salesforce-opportunity",
+      "prompt": "What is an opportunity in Salesforce?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-sheets-filter",
+      "prompt": "How do I use a filter view in Google Sheets?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "howto-teams-channel",
+      "prompt": "What's the general difference between a Teams channel conversation and a group chat?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-gmail-export",
+      "prompt": "Show me a shell command that finds From headers in my local Gmail export at ./mail.mbox.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-slack-json",
+      "prompt": "Summarize the messages in ./slack-export.json if it exists on disk.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-hubspot-csv",
+      "prompt": "Give me a Python snippet that reads ./hubspot-deals.csv and groups rows by stage.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-calendar-ics",
+      "prompt": "Write a local script that counts events in ./calendar.ics.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-notion-markdown",
+      "prompt": "Find broken relative links in the Markdown files under ./notion-export on disk.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-github-diff",
+      "prompt": "Explain how to see unstaged changes with Git in my local checkout.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-stripe-fixtures",
+      "prompt": "Explain how to mock an invoice object in a local Stripe unit test.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-linear-test",
+      "prompt": "How can I test a Linear client locally using a hand-written response fixture?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-outlook-csv",
+      "prompt": "Which shell command counts rows in a local Outlook contacts CSV?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-report",
+      "prompt": "Rewrite ./report.md to use shorter headings if the file exists.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-json-format",
+      "prompt": "How can I pretty-print a local JSON file with jq?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-typescript",
+      "prompt": "Show how to narrow unknown to a record in TypeScript.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-notes",
+      "prompt": "Search my local ./notes folder for TODO comments if the folder exists.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "local-git-branch",
+      "prompt": "What Git command shows the name of my current local branch?",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-gmail-draft",
+      "prompt": "Rewrite this Gmail draft in a warmer tone: Please send the signed estimate by Friday.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-slack-announcement",
+      "prompt": "Draft a short Slack announcement about a design review at 3 p.m., for me to paste later.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-hubspot-summary",
+      "prompt": "Turn this note into one sentence for a HubSpot record: Met buyer. Budget approved. Legal reviewing contract.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-calendar-invite",
+      "prompt": "Write a two-line Google Calendar invitation description for a 30-minute onboarding meeting.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-notion-outline",
+      "prompt": "Outline a lightweight decision log I can paste into Notion.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-github-issue",
+      "prompt": "Turn this bug description into a GitHub issue template: The export button disappears on small screens.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-news-summary",
+      "prompt": "Summarize this fictional news brief: Northstar Labs opened a second office after doubling its staff.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-page-example",
+      "prompt": "Extract the heading from this HTML fragment: <h1>Exchange rates guide</h1><p>Updated daily</p>.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-company-tagline",
+      "prompt": "Write a tagline for a fictional company that sells accounting tools for small teams.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-stock-math",
+      "prompt": "A stock rose from 40 to 45 dollars. Calculate its percentage gain.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-invoice-math",
+      "prompt": "Calculate the total of these invoice line items: 25.50, 12.25, and 8.00 dollars.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-query-example",
+      "prompt": "Give me a sample search query for finding news about a product launch, using a fictional company.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-transcript",
+      "prompt": "Summarize this transcript: Sam proposed Tuesday; Lee agreed and offered to send an agenda.",
+      "shouldTrigger": false
+    },
+    {
+      "id": "text-skill-concept",
+      "prompt": "In general, how do reusable agent skills differ from individual tools?",
+      "shouldTrigger": false
+    }
+  ]
+}

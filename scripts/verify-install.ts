@@ -2,9 +2,20 @@ import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as BunServices from "@effect/platform-bun/BunServices";
 import { Console, Effect, FileSystem, Path } from "effect";
 import { createCell } from "../src/harness/cell";
+import type { Harness } from "../src/harness/harness";
 import { installAndList } from "../src/harness/install";
 import { harnesses } from "../src/harness/registry";
 import { buildReleaseTree } from "./build-release-tree";
+
+const verifyHarness = (host: Harness, source: string) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const cell = yield* createCell(host);
+      const result = yield* installAndList(host, source, cell);
+
+      return { host, result };
+    }),
+  );
 
 const main = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -15,23 +26,26 @@ const main = Effect.gen(function* () {
   yield* buildReleaseTree(path.resolve(import.meta.dir, ".."), source);
   yield* Console.log("Harness       Status");
 
-  for (const host of harnesses) {
-    const result = yield* Effect.scoped(
+  const results = yield* Effect.forEach(harnesses, (host) => verifyHarness(host, source), {
+    concurrency: "unbounded",
+  });
+
+  yield* Effect.forEach(
+    results,
+    ({ host, result }) =>
       Effect.gen(function* () {
-        const cell = yield* createCell(host);
+        const suffix = result.status === "passed" ? "" : "  " + result.reason;
 
-        return yield* installAndList(host, source, cell);
+        yield* Console.log(host.id.padEnd(14) + result.status + suffix);
+
+        if (result.status !== "passed") {
+          if (result.detail) yield* Console.error(result.detail);
+
+          process.exitCode = 1;
+        }
       }),
-    );
-
-    yield* Console.log(host.id.padEnd(14) + result.status + (result.status === "passed" ? "" : "  " + result.reason));
-
-    if (result.status !== "passed") {
-      if (result.detail) yield* Console.error(result.detail);
-
-      process.exitCode = 1;
-    }
-  }
+    { discard: true },
+  );
 
   yield* Console.log("opencode      deferred");
 });

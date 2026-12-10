@@ -25,6 +25,22 @@ test("CLI evidence requires a shim execution", () => {
 
   expect(error).toMatchObject({ _tag: "EvalCaseFailed", message: "no-trigger-evidence" });
 });
+test("negatives fail on any shim call, successful skill load, or MCP attempt", () => {
+  const prose = stream({ type: "result", result: "I can explain how to use Composio." });
+
+  for (const environment of ["cli", "no-cli"] as const) {
+    expect(accepts(claude, environment, prose, false, false)).toBe(true);
+    expect(accepts(claude, environment, prose, true, false)).toBe(false);
+    expect(accepts(claude, environment, stream(skill, loaded), false, false)).toBe(false);
+    expect(accepts(claude, environment, stream(mcp), false, false)).toBe(false);
+    expect(accepts(claude, environment, stream(mcp, skill, loaded), false, false)).toBe(false);
+  }
+
+  expect(Effect.runSync(Effect.flip(grade(claude, "no-cli", stream(mcp), false, false)))).toMatchObject({
+    _tag: "EvalCaseFailed",
+    message: "unexpected-trigger",
+  });
+});
 test("hosted grade requires an actual skill load followed by a Composio call", () => {
   expect(accepts(claude, "no-cli", stream(skill, loaded, mcp), false)).toBe(true);
 

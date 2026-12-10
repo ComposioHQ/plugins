@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { checkMarketplacePlugin, stringMarketplacePath } from "../../manifests/native";
 import type { Harness, McpConfig } from "../harness";
 import { mcpUrls, plugin, qualified } from "../plugin";
-import { observeRouting } from "./transcript";
+import { hasCompletedTurn, observeRouting } from "./transcript";
 
 const mcp: McpConfig = { file: ".claude-plugin/servers.json", url: mcpUrls.claude };
 
@@ -21,14 +21,16 @@ export const claude: Harness = {
     ["plugin", "install", qualified],
   ],
   validationArgs: (tree) => ["plugin", "validate", tree, "--strict"],
-  headlessArgs: (prompt) => [
+  headlessArgs: (prompt, model) => [
     "-p",
     prompt,
     "--output-format",
     "stream-json",
     "--verbose",
+    ...(model === undefined ? [] : ["--model", model]),
     "--allowedTools",
-    "Bash(composio:*)",
+    "Bash",
+    "Read",
     "Skill",
   ],
   listSkills: ({ run }) =>
@@ -43,6 +45,7 @@ export const claude: Harness = {
     return checkMarketplacePlugin(tree, this, mcp, pkg.version, stringMarketplacePath);
   },
   observeRouting,
+  hasCompletedTurn,
   docsSources: () => [
     "https://code.claude.com/docs/en/plugins-reference.md",
     "https://code.claude.com/docs/en/plugins/cli-reference.md",

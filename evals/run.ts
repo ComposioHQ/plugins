@@ -9,6 +9,7 @@ import { gradePaidWebSearch } from "./grade-paid-web-search";
 import { capture } from "../src/process";
 import paidWebSearch from "./scenarios/paid-web-search.json";
 import { installShim } from "./shim";
+import type { EvalTask } from "./suites";
 import { events, object } from "../src/harness/transcript";
 
 export type Outcome = { status: "blocked" | "failed"; reason: string } | { status: "passed"; reason?: never };
@@ -47,7 +48,7 @@ const readCredential = (names: readonly string[]) =>
     return Option.none<Redacted.Redacted<string>>();
   });
 
-export const runCell = (host: Harness, source: string, environment: Environment, prompt: string) =>
+export const runCell = (host: Harness, source: string, environment: Environment, task: EvalTask, model?: string) =>
   Effect.scoped(
     Effect.gen(function* () {
       const [primaryCredential] = host.credentials;
@@ -69,10 +70,11 @@ export const runCell = (host: Harness, source: string, environment: Environment,
 
       if (environment === "cli") log = yield* installShim(cell);
 
+      const credentialEnv = Object.fromEntries(host.credentials.map((name) => [name, credential.value]));
       const result = yield* capture(
-        ChildProcess.make(installed.binary, host.headlessArgs(prompt), {
+        ChildProcess.make(installed.binary, host.headlessArgs(task.prompt, model), {
           cwd: cell.cwd,
-          env: { ...cell.env, [primaryCredential]: credential.value },
+          env: { ...cell.env, ...credentialEnv },
           stdin: "ignore",
           killSignal: "SIGKILL",
           forceKillAfter: "1 second",
@@ -93,15 +95,18 @@ export const runCell = (host: Harness, source: string, environment: Environment,
       if (log !== undefined) invoked = yield* fs.exists(log);
 
       const output = result.stdout.toString();
+      const completed = result.exitCode === 0 && host.hasCompletedTurn(output);
 
-      if (result.exitCode !== 0) {
+      if (!completed) {
         if (!invoked && hasAuthenticationError(result.stderr.toString(), output))
           return yield* new HarnessUnavailable({ message: "host-authentication " + primaryCredential });
 
-        return yield* new EvalCaseFailed({ message: "host-exit " + result.exitCode });
+        return yield* new EvalCaseFailed({
+          message: result.exitCode === 0 ? "incomplete-host-turn" : "host-exit " + result.exitCode,
+        });
       }
 
-      yield* grade(host, environment, output, invoked);
+      yield* grade(host, environment, output, invoked, task.shouldTrigger);
     }),
   ).pipe(
     Effect.as<Outcome>({ status: "passed" }),

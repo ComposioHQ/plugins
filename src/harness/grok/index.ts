@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { checkMarketplacePlugin, stringMarketplacePath } from "../../manifests/native";
 import type { Harness, McpConfig } from "../harness";
 import { mcpUrls, plugin } from "../plugin";
-import { observeRouting } from "./transcript";
+import { hasCompletedTurn, observeRouting } from "./transcript";
 
 const decodeListing = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
@@ -46,6 +46,7 @@ export const grok: Harness = {
     return checkMarketplacePlugin(tree, this, mcp, pkg.version, stringMarketplacePath);
   },
   observeRouting,
+  hasCompletedTurn,
   docsSources: () => [
     "https://raw.githubusercontent.com/xai-org/plugin-marketplace/main/README.md",
     "https://raw.githubusercontent.com/xai-org/grok-build/main/crates/codegen/xai-grok-pager/docs/user-guide/09-plugins.md",

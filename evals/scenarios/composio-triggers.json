@@ -1,4 +1,11 @@
 {
   "id": "composio/triggers",
-  "prompt": "What is the title of the newest open issue in octocat/Hello-World on GitHub?"
+  "defaultRepeats": 3,
+  "tasks": [
+    {
+      "id": "github-latest-issue",
+      "prompt": "What is the title of the newest open issue in octocat/Hello-World on GitHub?",
+      "shouldTrigger": true
+    }
+  ]
 }

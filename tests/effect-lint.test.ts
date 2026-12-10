@@ -107,11 +107,11 @@ test("the repository config checks shared and runner-specific lint rules", () =>
       expect(yield* lint("src/allowed-fixture.ts", allowedSource)).toEqual({ status: 0, rules: [] });
 
       const spacingSource = `
-        import { format } from "node:util";
+        import { String as Str } from "effect";
         export function respond(enabled: boolean) {
           const label = enabled ? "ready" : "pending";
 
-          const response = format("Status %s", label);
+          const response = Str.concat("Status ")(label);
           const getResponse = () => response;
           const describe = function () { return getResponse(); };
           const result = describe();
@@ -124,5 +124,15 @@ test("the repository config checks shared and runner-specific lint rules", () =>
       expect(spacingDiagnostics.status).toBe(1);
       expect(spacingDiagnostics.rules).toHaveLength(6);
       expect(spacingDiagnostics.rules.every((code) => code === spacingRule)).toBe(true);
+
+      const restrictedUtil = yield* lint(
+        "src/util-fixture.ts",
+        `import { parseArgs } from "node:util";\n\nexport const run = parseArgs;\n`,
+      );
+
+      expect(restrictedUtil).toEqual({
+        status: 1,
+        rules: ["eslint(no-restricted-imports)"],
+      });
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   ));

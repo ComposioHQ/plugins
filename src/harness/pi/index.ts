@@ -1,7 +1,7 @@
 import { Array as Arr, Effect, Option, Schema } from "effect";
 import { HarnessInstallError, type Harness } from "../harness";
 import { plugin } from "../plugin";
-import { observeRouting } from "./transcript";
+import { hasCompletedTurn, observeRouting } from "./transcript";
 
 const decodeProbeResponse = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -64,6 +64,7 @@ export const pi: Harness = {
     });
   },
   observeRouting,
+  hasCompletedTurn,
   docsSources: (version) =>
     ["packages", "skills", "cli", "mcp"].map(
       (page) => `https://raw.githubusercontent.com/earendil-works/pi/v${version}/packages/coding-agent/docs/${page}.md`,

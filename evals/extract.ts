@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { Effect, FileSystem, Path, Schema, Stream, type PlatformError } from "effect";
 import { ChildProcess } from "effect/process";
 import { buildReleaseTree } from "../scripts/build-release-tree";
+import { readSkillExperiments } from "../scripts/build-skill-bundles";
+import { copyStaticTree } from "../scripts/lib/static-tree";
 import { validName } from "../src/authoring/new-skill";
-import { EvalSnapshotError } from "./errors";
+import { EvalSnapshotError, EvalUsageError } from "./errors";
 import { capture } from "../src/process";
 
 export const extract = (root: string, dest: string, ref?: string) =>
@@ -104,4 +106,29 @@ export const applyVariant = (root: string, variant: typeof Variant.Type) =>
       `---\nname: ${fields.name}\ndescription: ${JSON.stringify(variant.description)}\n---` +
         text.slice(header[0].length),
     );
+  });
+
+export const applyNamedVariant = (root: string, snapshot: string, name: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const experiments = yield* readSkillExperiments(root);
+
+    if (Object.hasOwn(experiments.variants, name)) {
+      const { overlay } = experiments.variants[name];
+
+      if (overlay !== undefined) {
+        yield* copyStaticTree(path.resolve(root, overlay), path.join(snapshot, "skills/composio"));
+      }
+
+      return;
+    }
+
+    const file = path.join(root, "evals/scenarios/composio-triggers/variants", name + ".json");
+    const variant = yield* fs.readFileString(file).pipe(
+      Effect.flatMap(decodeVariant),
+      Effect.mapError((cause) => new EvalUsageError({ message: "Invalid skill description variant: " + file, cause })),
+    );
+
+    yield* applyVariant(snapshot, variant);
   });
