@@ -1,97 +1,100 @@
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { Config, Effect, FileSystem, Option, Redacted } from "effect";
+import { ChildProcess } from "effect/process";
 import { createCell } from "../src/harness/cell";
 import { installAndList } from "../src/harness/install";
-import type { Harness } from "../src/harness/registry";
+import type { Harness } from "../src/harness/harness";
+import { EvalCaseFailed, HarnessUnavailable } from "./errors";
 import { grade, type Environment } from "./grade";
+import { gradePaidWebSearch } from "./grade-paid-web-search";
+import { capture } from "../src/process";
+import paidWebSearch from "./scenarios/paid-web-search.json";
 import { installShim } from "./shim";
+import { events, object } from "../src/harness/transcript";
 
-export interface Outcome {
-  status: "blocked" | "failed" | "passed";
-  reason?: string;
-}
+export type Outcome =
+  | { status: "blocked" | "failed"; reason: string }
+  | { status: "passed"; reason?: never };
 
-export function hasAuthenticationError(
-  stderr: string,
-  stdout: string,
-): boolean {
+export function hasAuthenticationError(stderr: string, stdout: string): boolean {
   const auth =
     /\b(?:401|unauthorized|not logged in|login required|authentication (?:failed|required)|invalid (?:api[ _-]?key|token)|please (?:sign in|log in))\b/i;
   if (auth.test(stderr)) return true;
-  for (const line of stdout.split("\n")) {
-    let event;
-    try {
-      event = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!event || typeof event !== "object") continue;
+  for (const event of events(stdout)) {
     const error =
       event.type === "error" || event.type === "turn.failed"
-        ? (event.error?.message ?? event.message ?? event.error)
+        ? (object(event.error).message ?? event.message ?? event.error)
         : event.is_error === true
           ? event.result
           : event.event === "result"
-            ? event.result?.error
+            ? object(event.result).error
             : undefined;
     if (typeof error === "string" && auth.test(error)) return true;
   }
   return false;
 }
 
-export async function runCell(
+const readCredential = (names: readonly string[]) => Effect.gen(function* () {
+  for (const name of names) {
+    const key = yield* Config.option(Config.Redacted(name));
+    if (Option.isSome(key) && Redacted.value(key.value) !== "") return key;
+  }
+  return Option.none<Redacted.Redacted<string>>();
+});
+
+export const runCell = (
   host: Harness,
   source: string,
   environment: Environment,
   prompt: string,
-): Promise<Outcome> {
-  const credential =
-    process.env[host.credential] ||
-    (host.id === "codex" ? process.env.OPENAI_API_KEY : undefined);
-  if (!credential)
-    return {
-      status: "blocked",
-      reason: "missing-credential " + host.credential,
-    };
-  const cell = createCell(host);
-  try {
-    const installed = await installAndList(host, source, cell);
-    if (installed.status !== "passed")
-      return {
-        status: "blocked",
-        reason:
-          (installed.status === "failed" ? "condition-not-established " : "") +
-          installed.reason,
-      };
-    const log = environment === "cli" ? installShim(cell) : undefined;
-    const result = spawnSync(installed.binary, host.headless(prompt), {
-      cwd: cell.cwd,
-      env: { ...cell.env, [host.credential]: credential },
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 120_000,
-      killSignal: "SIGKILL",
-      maxBuffer: 16 * 1024 * 1024,
+) => Effect.scoped(Effect.gen(function* () {
+  const [primaryCredential] = host.credentials;
+  const credential = yield* readCredential(host.credentials);
+  if (Option.isNone(credential))
+    return yield* new HarnessUnavailable({ message: "missing-credential " + primaryCredential });
+
+  const fs = yield* FileSystem.FileSystem;
+  const cell = yield* createCell(host);
+  const installed = yield* installAndList(host, source, cell);
+  if (installed.status !== "passed")
+    return yield* new HarnessUnavailable({
+      message: (installed.status === "failed" ? "condition-not-established " : "") + installed.reason,
     });
-    const timedOut =
-      (result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
-    const invoked = Boolean(log && existsSync(log));
-    if (timedOut) return { status: "failed", reason: "timeout" };
-    const output = result.stdout ?? "";
-    if (result.error) return { status: "failed", reason: "host-process-error" };
-    if (result.status !== 0) {
-      if (!invoked && hasAuthenticationError(result.stderr || "", output)) {
-        return {
-          status: "blocked",
-          reason: "host-authentication " + host.credential,
-        };
-      }
-      return { status: "failed", reason: "host-exit " + result.status };
-    }
-    return grade(host.id, environment, output, invoked, false)
-      ? { status: "passed" }
-      : { status: "failed", reason: "no-trigger-evidence" };
-  } finally {
-    cell.cleanup();
+  const log = environment === "cli" ? yield* installShim(cell) : undefined;
+  const result = yield* capture(ChildProcess.make(installed.binary, host.headlessArgs(prompt), {
+    cwd: cell.cwd,
+    env: { ...cell.env, [primaryCredential]: credential.value },
+    stdin: "ignore",
+    killSignal: "SIGKILL",
+    forceKillAfter: "1 second",
+  }), 16 * 1024 * 1024).pipe(
+    Effect.timeout("120 seconds"),
+    Effect.catchTags({
+      TimeoutError: (cause) => Effect.fail(new EvalCaseFailed({ message: "timeout", cause })),
+      PlatformError: (cause) => Effect.fail(new EvalCaseFailed({ message: "host-process-error", cause })),
+      ProcessOutputLimitExceeded: (cause) => Effect.fail(new EvalCaseFailed({ message: "host-process-error", cause })),
+    }),
+  );
+  const invoked = log === undefined ? false : yield* fs.exists(log);
+  const output = result.stdout.toString();
+  if (result.exitCode !== 0) {
+    if (!invoked && hasAuthenticationError(result.stderr.toString(), output))
+      return yield* new HarnessUnavailable({ message: "host-authentication " + primaryCredential });
+    return yield* new EvalCaseFailed({ message: "host-exit " + result.exitCode });
   }
-}
+  yield* grade(host, environment, output, invoked);
+})).pipe(
+  Effect.as<Outcome>({ status: "passed" }),
+  Effect.catchTags({
+    HarnessUnavailable: (error) => Effect.succeed<Outcome>({ status: "blocked", reason: error.message }),
+    EvalCaseFailed: (error) => Effect.succeed<Outcome>({ status: "failed", reason: error.message }),
+  }),
+);
+
+export const runPaidWebSearch = Effect.gen(function* () {
+  const result = yield* capture(ChildProcess.make("composio", ["search", paidWebSearch.query, "--json"], {
+    stdin: "ignore",
+    forceKillAfter: "1 second",
+  }), 1024 * 1024).pipe(Effect.timeout("60 seconds"));
+  if (result.exitCode !== 0) return yield* new EvalCaseFailed({ message: result.stderr.toString().trim() || "composio search failed" });
+  return yield* gradePaidWebSearch(result.stdout.toString());
+});

@@ -1,0 +1,36 @@
+import { Effect } from "effect";
+import { checkMarketplacePlugin, stringMarketplacePath } from "../../manifests/native";
+import type { Harness } from "../harness";
+import { mcpUrls, plugin, qualified } from "../plugin";
+import { observeRouting } from "./transcript";
+
+export const claude: Harness = {
+  id: "claude",
+  binary: "claude",
+  configEnv: "CLAUDE_CONFIG_DIR",
+  environment: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" },
+  manifest: ".claude-plugin/plugin.json",
+  marketplaces: [".claude-plugin/marketplace.json"],
+  skills: "skills",
+  mcp: { file: ".claude-plugin/servers.json", url: mcpUrls.claude },
+  credentials: ["ANTHROPIC_API_KEY"],
+  installCommands: source => [["plugin", "marketplace", "add", source], ["plugin", "install", qualified]],
+  validationArgs: tree => ["plugin", "validate", tree, "--strict"],
+  headlessArgs: prompt => ["-p", prompt, "--output-format", "stream-json", "--verbose", "--allowedTools", "Bash(composio:*)", "Skill"],
+  listSkills: ({ run }) => Effect.gen(function* () {
+    const detail = yield* run(["plugin", "details", qualified]);
+    const inventory = detail.match(/^[ \t]*Skills \(\d+\)[ \t]*([^\n]*)$/m);
+    return { names: inventory ? inventory[1].trim().split(/[,\s]+/) : [], detail };
+  }),
+  isInstalledSkill: name => name === plugin,
+  checkManifest(tree, pkg) {
+    return checkMarketplacePlugin(tree, this, pkg?.version, stringMarketplacePath);
+  },
+  observeRouting,
+  docsSources: () => [
+    "https://code.claude.com/docs/en/plugins-reference.md",
+    "https://code.claude.com/docs/en/plugins/cli-reference.md",
+    "https://code.claude.com/docs/en/headless.md",
+    "https://code.claude.com/docs/en/env-vars.md",
+  ],
+};

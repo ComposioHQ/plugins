@@ -1,35 +1,44 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import * as BunServices from "@effect/platform-bun/BunServices";
+import { expect, test } from "bun:test";
+import { Effect, FileSystem, Path, Schema } from "effect";
 import { harnesses } from "../src/harness/registry";
+import { runScript } from "./command";
 
-let fixture: string;
-const repo = join(import.meta.dir, "..");
-beforeEach(() => {
-  fixture = mkdtempSync(join(tmpdir(), "parity-"));
-  for (const path of new Set(["skills", ...harnesses.flatMap(h => [h.manifest, ...h.marketplaces, ...(h.mcp ? [h.mcp] : [])])])) {
-    const dest = join(fixture, path);
-    mkdirSync(dirname(dest), { recursive: true });
-    cpSync(join(repo, path), dest, { recursive: true });
+const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)));
+
+const fixture = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const repo = path.join(import.meta.dir, "..");
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "parity-" });
+  const files = new Set(["skills", ...harnesses.flatMap((host) => [host.manifest, ...host.marketplaces, ...(host.mcp ? [host.mcp.file] : [])])]);
+  for (const file of files) {
+    const dest = path.join(root, file);
+    yield* fs.makeDirectory(path.dirname(dest), { recursive: true });
+    yield* fs.copy(path.join(repo, file), dest);
   }
+  const patch = (file: string, changes: Record<string, unknown>) => Effect.gen(function* () {
+    const target = path.join(root, file);
+    const data = yield* fs.readFileString(target).pipe(Effect.flatMap(decodeManifest));
+    yield* fs.writeFileString(target, JSON.stringify({ ...data, ...changes }));
+  });
+  return {
+    check: runScript(root, path.join(repo, "src/manifests/check.ts")),
+    patch,
+    remove: (file: string) => fs.remove(path.join(root, file)),
+    write: (file: string, content: string) => fs.writeFileString(path.join(root, file), content),
+  };
 });
-afterEach(() => rmSync(fixture, { recursive: true, force: true }));
 
-function check() {
-  return Bun.spawnSync([process.execPath, join(repo, "src/manifests/check.ts")], { cwd: fixture });
-}
-function patch(file: string, changes: Record<string, unknown>) {
-  const path = join(fixture, file);
-  const data = JSON.parse(readFileSync(path, "utf8"));
-  writeFileSync(path, JSON.stringify({ ...data, ...changes }));
-}
+test("a matching static plugin passes silently", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { check } = yield* fixture;
+    const result = yield* check;
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout + result.stderr).toBe("");
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
 
-test("a matching static plugin passes silently", () => {
-  const result = check();
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout.toString() + result.stderr.toString()).toBe("");
-});
 test.each([
   [".claude-plugin/plugin.json", { version: "0.0.0" }],
   [".grok-plugin/plugin.json", { skills: "./elsewhere" }],
@@ -43,17 +52,28 @@ test.each([
   ["package.json", { dependencies: { runtime: "1" } }],
   ["package.json", { scripts: { prepare: "node setup.js" } }],
   ["package.json", { pi: { skills: ["./skills"], extensions: ["./entry.ts"] } }],
-] as const)("reports inconsistent or executable declarations in %s", (path, changes) => {
-  patch(path, changes);
-  const result = check();
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toContain(path);
-});
-test("a missing manifest names the harness and file", () => {
-  rmSync(join(fixture, ".antigravity-plugin/plugin.json"));
-  expect(check().stderr.toString()).toMatch(/antigravity.*\.antigravity-plugin\/plugin.json/i);
-});
-test("rejects hooks nested in a skill", () => {
-  writeFileSync(join(fixture, "skills/composio/hooks.json"), "{}");
-  expect(check().stderr.toString()).toContain("skills/composio/hooks.json");
-});
+] as const)("reports inconsistent or executable declarations in %s", (path, changes) =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { patch, check } = yield* fixture;
+    yield* patch(path, changes);
+    const result = yield* check;
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(path);
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
+
+test("a missing manifest names the harness and file", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { remove, check } = yield* fixture;
+    yield* remove(".antigravity-plugin/plugin.json");
+    expect((yield* check).stderr).toMatch(/antigravity.*\.antigravity-plugin\/plugin.json/i);
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);
+
+test("rejects hooks nested in a skill", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const { write, check } = yield* fixture;
+    yield* write("skills/composio/hooks.json", "{}");
+    expect((yield* check).stderr).toContain("skills/composio/hooks.json");
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))),
+);

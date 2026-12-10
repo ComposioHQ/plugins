@@ -9,7 +9,7 @@
     "url": "git+https://github.com/ComposioHQ/plugins.git"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.effect-rules.json",
     "docs:refresh": "bun scripts/docs-refresh.ts",
     "new:skill": "bun src/authoring/new-skill.ts",
     "lint:skills": "bun src/authoring/lint.ts",
@@ -18,10 +18,17 @@
     "eval": "bun evals/cli.ts",
     "set-version": "bun scripts/set-version.ts",
     "build:release": "bun scripts/build-release-tree.ts",
-    "build:skills-manifest": "bun scripts/build-skill-bundles.ts"
+    "build:skills-manifest": "bun scripts/build-skill-bundles.ts",
+    "lint:effect-rules": "oxlint src scripts evals",
+    "test:effect-rules": "node --test tools/oxlint/effect/rules/*.test.ts"
   },
   "devDependencies": {
+    "@effect/platform-bun": "4.2.0",
+    "@oxlint/plugins": "1.96.0",
     "@types/bun": "1.4.5",
+    "effect": "4.2.0",
+    "oxlint": "1.96.0",
+    "oxlint-plugin-eslint": "1.96.0",
     "typescript": "7.0.2"
   },
   "pi": {

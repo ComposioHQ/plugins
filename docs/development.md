@@ -4,7 +4,29 @@ The following commands run from a source checkout on the default branch.
 
 ## Local checks
 
+Bun runs the source-checkout development commands and CI tooling. Effect programs use platform services and the Bun entry points provide their implementations. Eval cases live in `evals/scenarios/` as data. Run `bun run typecheck`, `bun run lint:effect-rules`, `bun run test:effect-rules`, and `bun test` after changing runner code.
+
+Agent harnesses receive the static release tree. It contains Markdown skills and manifests that declare skill paths and hosted MCP URLs. The published Pi manifest declares only the skill directory.
+
 Run `mise install` and `bun install --frozen-lockfile`. Use `bun run verify:install` to install the release tree in a fresh home for each harness and check that it lists the Composio skill. This check makes zero model calls. See [Authoring skills](https://github.com/ComposioHQ/plugins/blob/main/docs/authoring.md) to add or change a skill.
+
+## Harness integration
+
+The [Harness contract](../src/harness/harness.ts) defines the operations every supported harness provides. Each directory owns its manifest rules, commands, credential names, inventory parser, and transcript evidence.
+
+| Harness | Integration | Installed-skill inventory |
+| --- | --- | --- |
+| Claude Code | [claude](../src/harness/claude/) | `plugin details` |
+| Codex | [codex](../src/harness/codex/) | App-server `skills/list` |
+| Pi | [pi](../src/harness/pi/) | RPC `get_commands` |
+| Antigravity | [antigravity](../src/harness/antigravity/) | `plugin list --json` |
+| Grok | [grok](../src/harness/grok/) | `inspect --json` |
+
+The [registry](../src/harness/registry.ts) controls which harnesses run and in what order. The [installer](../src/harness/install.ts) resolves the pinned executable, runs the install commands, and requires exactly one match from `isInstalledSkill`. The [grader](../evals/grade.ts) uses each harness's ordered transcript observations and its MCP declaration to decide whether a trigger eval passed.
+
+To add a harness, implement `Harness` in a new directory, register it, and add its static manifest files. Update the install instructions and run the manifest, transcript, and clean-home install checks. OpenCode has a documentation entry and its installation is deferred.
+
+## Evals
 
 Run `bun run eval --id composio/triggers --ref HEAD --variant concise` to compare the committed skill, local edits and an alternative description. Live evals use provider credentials and incur model usage. The runner prints the path to its results.
 

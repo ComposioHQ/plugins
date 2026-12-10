@@ -1,189 +1,131 @@
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import * as BunRuntime from "@effect/platform-bun/BunRuntime";
+import * as BunServices from "@effect/platform-bun/BunServices";
+import { Console, Effect, FileSystem, Path, Result, Stdio } from "effect";
 import { parseArgs } from "node:util";
 import { harnesses } from "../src/harness/registry";
 import { validName } from "../src/authoring/new-skill";
-import { applyVariant, extract, hashTree } from "./extract";
-import { summarize, type Environment } from "./grade";
-import { runCell, type Outcome } from "./run";
-import { scenario } from "./scenarios/composio-triggers";
-import { paidWebSearch, runPaidWebSearch } from "./scenarios/paid-web-search";
+import { EvalUsageError } from "./errors";
+import { applyVariant, decodeVariant, extract, hashTree } from "./extract";
+import { reportComparison, reportOutcome, saveReport, type Arm, type Row } from "./report";
+import { runCell, runPaidWebSearch, type Outcome } from "./run";
+import scenario from "./scenarios/composio-triggers.json";
+import paidWebSearch from "./scenarios/paid-web-search.json";
 
-interface Arm {
-  name: string;
-  path: string;
-  hash?: string;
-  blocker?: string;
-}
-interface Row extends Outcome {
-  host: string;
-  arm: string;
-  environment: Environment;
-  repeat: number;
-}
+type Snapshot = { name: string } & (
+  | { path: string; hash: string; blocker?: never }
+  | { blocker: string; hash?: never }
+);
+const snapshotReport = (snapshot: Snapshot): Arm =>
+  snapshot.blocker === undefined
+    ? { name: snapshot.name, hash: snapshot.hash }
+    : { name: snapshot.name, blocker: snapshot.blocker };
 
-async function main() {
-  const { values } = parseArgs({
-    args: Bun.argv.slice(2),
-    options: {
-      id: { type: "string" },
-      list: { type: "boolean" },
-      ref: { type: "string", default: "HEAD" },
-      variant: { type: "string" },
-      harness: { type: "string" },
-      repeats: { type: "string", default: "3" },
-    },
+const main = Effect.gen(function* () {
+  const stdio = yield* Stdio.Stdio;
+  const args = yield* stdio.args;
+  const { values } = yield* Effect.try({
+    try: () => parseArgs({
+      args,
+      options: {
+        id: { type: "string" },
+        list: { type: "boolean" },
+        ref: { type: "string", default: "HEAD" },
+        variant: { type: "string" },
+        harness: { type: "string" },
+        repeats: { type: "string", default: "3" },
+      },
+    }),
+    catch: (cause) => new EvalUsageError({ message: String(cause), cause }),
   });
   if (values.list) {
-    console.log([scenario.id, paidWebSearch.id].join("\n"));
+    yield* Console.log([scenario.id, paidWebSearch.id].join("\n"));
     return 0;
   }
-  if (values.id === paidWebSearch.id) return runPaidWebSearch();
+  if (values.id === paidWebSearch.id) {
+    const report = yield* runPaidWebSearch;
+    yield* Console.log(JSON.stringify({ id: paidWebSearch.id, query: paidWebSearch.query, ...report }, null, 2));
+    return report.status === "passed" ? 0 : 1;
+  }
   if (values.id !== scenario.id)
-    throw Error("Use --list to choose an eval, then pass --id <id>");
-  const selected = harnesses.filter(
-    (h) => !values.harness || h.id === values.harness,
-  );
+    return yield* new EvalUsageError({ message: "Use --list to choose an eval, then pass --id <id>" });
+  const selected = harnesses.filter((host) => !values.harness || host.id === values.harness);
   if (!selected.length)
-    throw Error("Unknown or deferred harness: " + values.harness);
+    return yield* new EvalUsageError({ message: "Unknown or deferred harness: " + values.harness });
   const repeats = Number(values.repeats);
   if (!Number.isSafeInteger(repeats) || repeats < 1)
-    throw Error("--repeats must be a positive integer");
-  const root = resolve(import.meta.dir, "..");
+    return yield* new EvalUsageError({ message: "--repeats must be a positive integer" });
+
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = path.resolve(import.meta.dir, "..");
   let variant;
   if (values.variant !== undefined) {
-    if (!validName(values.variant)) throw Error("Invalid variant name");
-    variant = JSON.parse(
-      readFileSync(
-        join(
-          import.meta.dir,
-          "scenarios/composio-triggers/variants",
-          values.variant + ".json",
-        ),
-        "utf8",
-      ),
+    if (!validName(values.variant)) return yield* new EvalUsageError({ message: "Invalid variant name" });
+    const variantFile = path.join(import.meta.dir, "scenarios/composio-triggers/variants", values.variant + ".json");
+    variant = yield* fs.readFileString(variantFile).pipe(
+      Effect.flatMap(decodeVariant),
+      Effect.mapError((cause) => new EvalUsageError({ message: "Invalid skill description variant: " + variantFile, cause })),
     );
   }
-  const run = mkdtempSync(join(tmpdir(), "composio-eval-"));
-  const copies = join(run, "snapshots");
-  mkdirSync(copies);
-  try {
-    const working: Arm = { name: "working", path: join(copies, "working") };
-    extract(root, working.path);
-    working.hash = hashTree(working.path);
-    const ref: Arm = { name: "ref", path: join(copies, "ref") };
-    try {
-      extract(root, ref.path, values.ref);
-      ref.hash = hashTree(ref.path);
-    } catch (error) {
-      ref.blocker = "arm-install-failed";
-      console.error(
-        "Reference " + values.ref + " could not be packaged: " + String(error),
-      );
-    }
-    const arms = [ref, working];
-    if (variant) {
-      const arm: Arm = {
-        name: "variant/" + values.variant,
-        path: join(copies, "variant"),
-      };
-      cpSync(working.path, arm.path, { recursive: true });
-      applyVariant(arm.path, variant);
-      arm.hash = hashTree(arm.path);
-      arms.push(arm);
-    }
-    const rows: Row[] = [];
-    const report = join(run, "report.json");
-    const save = () =>
-      writeFileSync(
-        report,
-        JSON.stringify(
-          {
-            scenario: scenario.id,
-            ref: values.ref,
-            repeats,
-            arms: arms.map(({ path, ...arm }) => arm),
-            rows,
-          },
-          null,
-          2,
-        ) + "\n",
-      );
-    console.log(
-      `${selected.length * arms.length * 2 * repeats} cells selected. Report ${report}`,
-    );
-    for (const host of selected) {
-      for (const environment of ["cli", "no-cli"] as const) {
-        for (let repeat = 1; repeat <= repeats; repeat++) {
-          for (const arm of arms) {
-            const outcome: Outcome = arm.blocker
-              ? { status: "blocked", reason: arm.blocker }
-              : await runCell(host, arm.path, environment, scenario.prompt);
-            rows.push({
-              host: host.id,
-              environment,
-              arm: arm.name,
-              repeat,
-              ...outcome,
-            });
-            save();
-            console.log(
-              [
-                host.id,
-                environment,
-                arm.name,
-                repeat,
-                outcome.status,
-                outcome.reason,
-              ]
-                .filter(Boolean)
-                .join(" "),
-            );
-          }
+
+  const run = yield* fs.makeTempDirectory({ prefix: "composio-eval-" });
+  const copies = yield* fs.makeTempDirectoryScoped({ directory: run, prefix: "snapshots-" });
+
+  const workingPath = path.join(copies, "working");
+  yield* extract(root, workingPath);
+  const workingHash = yield* hashTree(workingPath);
+  const refPath = path.join(copies, "ref");
+  const ref = yield* extract(root, refPath, values.ref).pipe(
+    Effect.flatMap(() => hashTree(refPath)),
+    Effect.result,
+  );
+
+  const arms: Snapshot[] = [];
+  if (Result.isFailure(ref)) {
+    yield* Console.error("Reference " + values.ref + " could not be packaged: " + String(ref.failure));
+    arms.push({ name: "ref", blocker: "arm-install-failed" });
+  } else {
+    arms.push({ name: "ref", path: refPath, hash: ref.success });
+  }
+  arms.push({ name: "working", path: workingPath, hash: workingHash });
+  if (variant) {
+    const overlay = path.join(copies, "variant");
+    yield* fs.copy(workingPath, overlay);
+    yield* applyVariant(overlay, variant);
+    const hash = yield* hashTree(overlay);
+    arms.push({ name: "variant/" + values.variant, path: overlay, hash });
+  }
+
+  const rows: Row[] = [];
+  const report = path.join(run, "report.json");
+  const stagedReport = path.join(copies, "report.json");
+  const descriptions = arms.map(snapshotReport);
+  yield* Console.log(`${selected.length * arms.length * 2 * repeats} cells selected. Report ${report}`);
+  for (const host of selected) {
+    for (const environment of ["cli", "no-cli"] as const) {
+      for (let repeat = 1; repeat <= repeats; repeat++) {
+        for (const arm of arms) {
+          const outcome: Outcome = arm.blocker !== undefined
+            ? { status: "blocked", reason: arm.blocker }
+            : yield* runCell(host, arm.path, environment, scenario.prompt);
+          const row: Row = { host: host.id, environment, arm: arm.name, repeat, ...outcome };
+          rows.push(row);
+          yield* saveReport(report, stagedReport, { scenario: scenario.id, ref: values.ref, repeats, arms: descriptions, rows });
+          yield* reportOutcome(row);
         }
-        console.log(
-          host.id,
-          environment,
-          summarize(
-            arms.map((arm) => {
-              const matching = rows.filter(
-                (r) =>
-                  r.host === host.id &&
-                  r.environment === environment &&
-                  r.arm === arm.name,
-              );
-              return {
-                arm: arm.name,
-                hash: arm.hash,
-                passed: matching.filter((r) => r.status === "passed").length,
-                completed: matching.filter((r) => r.status !== "blocked")
-                  .length,
-              };
-            }),
-          ),
-        );
       }
+      yield* reportComparison(host.id, environment, descriptions, rows);
     }
-    if (!rows.some((r) => r.status !== "blocked")) return 2;
-    return rows.some((r) => r.status === "failed") ? 1 : 0;
-  } finally {
-    rmSync(copies, { recursive: true, force: true });
   }
-}
+  if (rows.every((row) => row.status === "blocked")) return 2;
+  return rows.some((row) => row.status === "failed") ? 1 : 0;
+});
 
 if (import.meta.main) {
-  try {
-    process.exitCode = await main();
-  } catch (error) {
-    console.error(String(error));
-    process.exitCode = 2;
-  }
+  BunRuntime.runMain(main.pipe(
+    Effect.scoped,
+    Effect.provide(BunServices.layer),
+    Effect.catch((error) => Console.error(String(error)).pipe(Effect.as(2))),
+    Effect.tap((code) => Effect.sync(() => { process.exitCode = code; })),
+  ));
 }

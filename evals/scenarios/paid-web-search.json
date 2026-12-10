@@ -1,0 +1,9 @@
+{
+  "id": "composio/paid-web-search",
+  "query": "recent web news articles search Stripe headline date original URL",
+  "searchTools": {
+    "exa": ["EXA_SEARCH"],
+    "parallel": ["PARALLEL_SEARCH_WEB", "PARALLEL_SEARCH"],
+    "tavily": ["TAVILY_SEARCH"]
+  }
+}
