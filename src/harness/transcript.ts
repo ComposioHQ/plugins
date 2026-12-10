@@ -4,6 +4,7 @@ export type TranscriptEvent = Record<string, unknown>;
 export type Observation = "load" | "mcp";
 
 export function object(value: unknown): TranscriptEvent {
+  // SAFETY: TranscriptEvent only promises that string-keyed reads return unknown values.
   return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as TranscriptEvent) : {};
 }
 

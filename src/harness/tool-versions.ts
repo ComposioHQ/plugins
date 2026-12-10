@@ -33,5 +33,6 @@ export const readLockedToolVersions = <const Binary extends string>(root: string
       });
     }
 
+    // SAFETY: The schema guarantees a version string and the missing-key check covers every requested binary.
     return Object.fromEntries(binaries.map((binary) => [binary, tools[binary][0].version])) as Record<Binary, string>;
   });

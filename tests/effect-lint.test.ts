@@ -9,7 +9,7 @@ const lintOutput = Schema.fromJsonString(
   }),
 );
 
-test("the repository config scopes runner rules and checks statement spacing", () =>
+test("the repository config checks shared and runner-specific lint rules", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -18,12 +18,10 @@ test("the repository config scopes runner rules and checks statement spacing", (
       const temp = yield* fs.makeTempDirectoryScoped({ prefix: "composio-effect-lint-" });
       const cwd = yield* fs.realPath(temp);
       const config = path.join(cwd, ".oxlintrc.json");
-      const rules = "tools/oxlint/effect/index.ts";
 
       yield* fs.symlink(path.join(root, "node_modules"), path.join(cwd, "node_modules"));
-      const original = yield* fs.readFileString(path.join(root, ".oxlintrc.json"));
-
-      yield* fs.writeFileString(config, original.replace("./" + rules, path.join(root, rules)));
+      yield* fs.symlink(path.join(root, "tools"), path.join(cwd, "tools"));
+      yield* fs.copyFile(path.join(root, ".oxlintrc.json"), config);
 
       const lint = (filename: string, source: string) =>
         Effect.gen(function* () {
@@ -46,14 +44,19 @@ test("the repository config scopes runner rules and checks statement spacing", (
       const effectSource = `
         import { Context, Effect } from "effect";
 
-        class Client extends Context.Service<Client, {}>()("Client") {
+        export class Client extends Context.Service<Client, {}>()("Client") {
           static make = Effect.gen(function* () {
             yield* load.pipe(Effect.orDie);
             return {};
           });
         }
 
-        const result = load.pipe(Effect.mapError(() => new Failed()));
+        export const result = load.pipe(Effect.mapError(() => new Failed()));
+        export const property = Reflect.get({ name: "demo" }, "name");
+
+        export function isExpected(error: { _tag: string }) {
+          return error._tag === "Expected";
+        }
       `;
 
       for (const file of ["src/lint-fixture.ts", "scripts/lint-fixture.ts", "evals/lint-fixture.ts"]) {
@@ -62,15 +65,16 @@ test("the repository config scopes runner rules and checks statement spacing", (
           rules: expect.arrayContaining([
             "composio-effect(require-cause-when-narrowing)",
             "composio-effect(no-ordie-in-service-construction)",
+            "anti-slop(no-reflect-get)",
+            "anti-slop-effect(no-manual-tag-comparison)",
           ]),
         });
       }
 
-      expect(
-        (yield* lint("tests/lint-fixture.ts", effectSource)).rules.filter((code) =>
-          code.startsWith("composio-effect("),
-        ),
-      ).toEqual([]);
+      expect(yield* lint("tests/lint-fixture.ts", effectSource)).toEqual({
+        status: 1,
+        rules: ["anti-slop(no-reflect-get)"],
+      });
 
       const conditionalSource = `
         export async function respond(enabled: boolean, cached: boolean) {

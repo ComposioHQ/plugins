@@ -24,9 +24,10 @@ const main = Effect.gen(function* () {
 
   yield* fs.makeDirectory("skills", { recursive: true });
   yield* fs.makeDirectory(directory).pipe(
-    Effect.catchIf(
-      (error) => error.reason._tag === "AlreadyExists",
-      (cause) =>
+    Effect.catchReason(
+      "PlatformError",
+      "AlreadyExists",
+      (_reason, cause) =>
         new SkillScaffoldError({
           message: `${directory} already exists. Choose a new name or edit the existing skill.`,
           cause,
