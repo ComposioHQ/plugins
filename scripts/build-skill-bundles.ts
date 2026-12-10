@@ -1,7 +1,7 @@
-import { Clock, Console, Effect, FileSystem, Path, Schema } from "effect";
+import { Clock, Console, Data, Effect, FileSystem, Path, Schema } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
 import pkg from "../package.json";
-import { lintSkill } from "../src/authoring/lint";
+import { checkEntrySize, lintSkill } from "../src/authoring/lint";
 import { checkedCommand } from "./lib/command";
 import { copyStaticTree } from "./lib/static-tree";
 
@@ -26,10 +26,27 @@ const experimentsConfig = Schema.fromJsonString(
       Schema.Struct({
         weight,
         overlay: Schema.optionalKey(Schema.NonEmptyString),
-      }),
+        skill: Schema.optionalKey(Schema.NonEmptyString),
+      }).check(
+        Schema.makeFilter(
+          (variant) =>
+            variant.overlay === undefined ||
+            variant.skill === undefined ||
+            "Set either overlay or skill on a variant, not both.",
+        ),
+      ),
     ),
   }),
 );
+
+// Overlay copies files on top of skills/composio. Skill replaces skills/composio entirely.
+export type SkillSource = Data.TaggedEnum<{
+  Base: {};
+  Overlay: { readonly path: string };
+  Skill: { readonly path: string };
+}>;
+export const SkillSource = Data.taggedEnum<SkillSource>();
+
 const packageVersion = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const SKILL_DIR_NAME = "composio";
 
@@ -80,27 +97,44 @@ export const readSkillExperiments = (root: string) =>
       return rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel);
     };
 
-    for (const [name, { overlay }] of Object.entries(config.variants)) {
-      if (overlay === undefined) continue;
+    const resolveDirectory = (name: string, key: "overlay" | "skill", relative: string) =>
+      Effect.gen(function* () {
+        const resolved = path.resolve(root, relative);
 
-      const resolved = path.resolve(root, overlay);
+        if (isOutside(root, resolved) || !(yield* fs.exists(resolved))) {
+          return yield* new InvalidSkillBundle({
+            message: `Variant "${name}" ${key} must point to an existing directory inside the repo: ${relative}`,
+          });
+        }
 
-      if (isOutside(root, resolved) || !(yield* fs.exists(resolved))) {
-        return yield* new InvalidSkillBundle({
-          message: `Variant "${name}" overlay must point to an existing directory inside the repo: ${overlay}`,
-        });
-      }
+        const canonical = yield* fs.realPath(resolved);
 
-      const canonical = yield* fs.realPath(resolved);
+        if (isOutside(canonicalRoot, canonical) || (yield* fs.lstat(canonical)).type !== "Directory") {
+          return yield* new InvalidSkillBundle({
+            message: `Variant "${name}" ${key} resolves outside the repo or is not a directory: ${relative}`,
+          });
+        }
 
-      if (isOutside(canonicalRoot, canonical) || (yield* fs.lstat(canonical)).type !== "Directory") {
-        return yield* new InvalidSkillBundle({
-          message: `Variant "${name}" overlay resolves outside the repo or is not a directory: ${overlay}`,
-        });
-      }
+        return resolved;
+      });
+
+    const decodeSource = (name: string, { overlay, skill }: (typeof config.variants)[string]) => {
+      if (overlay !== undefined)
+        return resolveDirectory(name, "overlay", overlay).pipe(Effect.map((path) => SkillSource.Overlay({ path })));
+
+      if (skill !== undefined)
+        return resolveDirectory(name, "skill", skill).pipe(Effect.map((path) => SkillSource.Skill({ path })));
+
+      return Effect.succeed(SkillSource.Base());
+    };
+
+    const variants: Record<string, { readonly weight: number; readonly source: SkillSource }> = {};
+
+    for (const [name, variant] of Object.entries(config.variants)) {
+      variants[name] = { weight: variant.weight, source: yield* decodeSource(name, variant) };
     }
 
-    return config;
+    return { defaultVariant: config.defaultVariant, variants };
   });
 
 export const buildSkillBundles = (options: {
@@ -142,13 +176,18 @@ export const buildSkillBundles = (options: {
       const variantStage = path.join(staging, name);
       const skillStage = path.join(variantStage, SKILL_DIR_NAME);
 
-      yield* copyStaticTree(baseSkillDir, skillStage);
+      yield* SkillSource.$match(variant.source, {
+        Base: () => copyStaticTree(baseSkillDir, skillStage),
+        Overlay: ({ path: overlay }) =>
+          copyStaticTree(baseSkillDir, skillStage).pipe(Effect.andThen(copyStaticTree(overlay, skillStage))),
+        Skill: ({ path: tree }) => copyStaticTree(tree, skillStage),
+      });
 
-      if (variant.overlay) {
-        yield* copyStaticTree(path.resolve(root, variant.overlay), skillStage);
-      }
+      const staged = yield* fs.realPath(skillStage);
+      const lintErrors = yield* lintSkill(staged);
 
-      const lintErrors = yield* lintSkill(yield* fs.realPath(skillStage));
+      // A skill variant is a verbatim snapshot users already have, so the authoring size budget does not apply.
+      if (!SkillSource.$is("Skill")(variant.source)) lintErrors.push(...(yield* checkEntrySize(staged)));
 
       if (lintErrors.length > 0) {
         return yield* new InvalidSkillBundle({

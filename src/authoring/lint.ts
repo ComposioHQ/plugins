@@ -133,9 +133,6 @@ export const lintSkill = (directory: string) =>
       const text = decoder.decode(bytes);
 
       if (source === entry) {
-        if (bytes.length > 8000)
-          report(`This file is ${bytes.length} bytes. Move details into references/ to stay within 8000 bytes.`);
-
         const diagnostics = yield* frontmatter(text, path.basename(directory));
 
         diagnostics.forEach(report);
@@ -157,6 +154,23 @@ export const lintSkill = (directory: string) =>
     return errors;
   });
 
+export const checkEntrySize = (directory: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const entry = path.join(directory, "SKILL.md");
+
+    if (!(yield* fs.exists(entry)) || (yield* fs.lstat(entry)).type !== "File") return [];
+
+    const { length } = yield* fs.readFile(entry);
+
+    if (length <= 8000) return [];
+
+    return [
+      `${path.relative(".", entry)}: This file is ${length} bytes. Move details into references/ to stay within 8000 bytes.`,
+    ];
+  });
+
 const main = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -168,7 +182,8 @@ const main = Effect.gen(function* () {
 
     if (item.type === "SymbolicLink") diagnostics.push(`${directory}: Keep the skill directory inside skills/.`);
 
-    if (item.type === "Directory") diagnostics.push(...(yield* lintSkill(directory)));
+    if (item.type === "Directory")
+      diagnostics.push(...(yield* lintSkill(directory)), ...(yield* checkEntrySize(directory)));
   }
 
   if (diagnostics.length) return yield* new SkillLintError({ diagnostics });

@@ -1,7 +1,7 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
 import { expect, layer } from "@voila.dev/effect-bun-test";
 import { Effect, FileSystem, Path } from "effect";
-import { applyNamedVariant, applyVariant, decodeVariant } from "../../evals/extract";
+import { applyNamedVariant, applyVariant, decodeVariant, hashTree } from "../../evals/extract";
 import { buildSkillBundles } from "../../scripts/build-skill-bundles";
 import { runCommand } from "../../scripts/lib/command";
 
@@ -47,8 +47,7 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
       const control = manifest.variants.control;
       const experiment = manifest.variants["prefer-composio"];
 
-      expect(manifest.defaultVariant).toBe("control");
-      expect(control.weight).toBe(100);
+      expect(control.weight).toBe(0);
       expect(experiment.weight).toBe(0);
       expect(experiment.sha256).not.toBe(control.sha256);
 
@@ -85,6 +84,40 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
       const overlay = yield* fs.readFileString(path.join(evalTree, "skills/composio/SKILL.md"));
 
       expect(overlay).toBe(yield* fs.readFileString(path.join(root, "experiments/prefer-composio/SKILL.md")));
+    }),
+  );
+
+  it.effect(
+    "the legacy-cli variant replaces the eval skill with the tree its bundle ships",
+    Effect.fnUntraced(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = path.resolve(import.meta.dir, "../..");
+      const outDir = yield* fs.makeTempDirectoryScoped({ prefix: "legacy-bundles-" });
+      const evalTree = yield* fs.makeTempDirectoryScoped({ prefix: "legacy-eval-" });
+      const unzipped = yield* fs.makeTempDirectoryScoped({ prefix: "legacy-unzip-" });
+
+      yield* buildSkillBundles({
+        root,
+        outDir,
+        commit: "0123456789abcdef",
+        baseDownloadUrl: "https://example.com/bundles",
+      });
+      yield* fs.copy(path.join(root, "skills"), path.join(evalTree, "skills"));
+      yield* applyNamedVariant(root, evalTree, "legacy-cli");
+
+      const skillDir = path.join(evalTree, "skills/composio");
+      const unzip = yield* runCommand("unzip", [
+        "-q",
+        path.join(outDir, "composio-skill-legacy-cli-0123456.zip"),
+        "-d",
+        unzipped,
+      ]);
+
+      expect(unzip.exitCode).toBe(0);
+      expect(yield* fs.exists(path.join(skillDir, "references/cli.md"))).toBe(false);
+      expect(yield* hashTree(skillDir)).toBe(yield* hashTree(path.join(root, "experiments/legacy-cli")));
+      expect(yield* hashTree(skillDir)).toBe(yield* hashTree(path.join(unzipped, "composio")));
     }),
   );
 });
