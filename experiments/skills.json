@@ -3,6 +3,10 @@
   "variants": {
     "control": {
       "weight": 100
+    },
+    "prefer-composio": {
+      "weight": 0,
+      "overlay": "experiments/prefer-composio"
     }
   }
 }
