@@ -7,7 +7,8 @@ import { readLockedToolVersions } from "./tool-versions";
 
 export type InstallResult =
   | { status: "passed"; binary: string }
-  | { status: "blocked" | "failed"; reason: string; detail?: string };
+  | { status: "blocked"; reason: "host-not-installed" | "host-version-mismatch"; detail: string }
+  | { status: "failed"; reason: "skill-count-mismatch" | "install-or-list-failed"; detail: string };
 
 const run = (command: ChildProcess.Command, timeout: "5 seconds" | "45 seconds") =>
   Effect.gen(function* () {
