@@ -4,6 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { claude } from "../src/harness/claude";
 import { createCell } from "../src/harness/cell";
 import { installAndList } from "../src/harness/install";
+import { pi } from "../src/harness/pi";
 import { harnesses } from "../src/harness/registry";
 
 test("cells have independent homes and working directories and are removed when their scope closes", () =>
@@ -66,4 +67,23 @@ esac
       reason: "skill-count-mismatch",
       detail: expect.stringContaining("Skills (1)  unrelated"),
     });
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))));
+
+test("pi finds its probe response among other output lines and refuses output without one", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const cell = yield* createCell(pi);
+    const listing = (detail: string) => pi.listSkills({ binary: "pi", cell, run: () => Effect.succeed(detail) });
+    const response = JSON.stringify({
+      id: "probe",
+      type: "response",
+      success: true,
+      data: {
+        commands: [
+          { name: "skill:composio", source: "skill", sourceInfo: { origin: "package" } },
+          { name: "skill:local", source: "skill", sourceInfo: { origin: "user" } },
+        ],
+      },
+    });
+    expect((yield* listing("Loading extensions\n" + response + "\n")).names).toEqual(["skill:composio"]);
+    expect(yield* Effect.flip(listing("Loading extensions\n"))).toMatchObject({ _tag: "HarnessInstallError" });
   }).pipe(Effect.scoped, Effect.provide(BunServices.layer))));
