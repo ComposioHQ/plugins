@@ -1,12 +1,12 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
-import { expect, test } from "bun:test";
+import { expect, it } from "@voila.dev/effect-bun-test";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { harnesses } from "../src/harness/registry";
 import { runScript } from "./command";
 
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)));
 
-const fixture = Effect.gen(function* () {
+const fixture = Effect.fnUntraced(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repo = path.join(import.meta.dir, "..");
@@ -23,13 +23,12 @@ const fixture = Effect.gen(function* () {
     yield* fs.copy(path.join(repo, file), dest);
   }
 
-  const patch = (file: string, changes: Record<string, unknown>) =>
-    Effect.gen(function* () {
-      const target = path.join(root, file);
-      const data = yield* fs.readFileString(target).pipe(Effect.flatMap(decodeManifest));
+  const patch = Effect.fnUntraced(function* (file: string, changes: Record<string, unknown>) {
+    const target = path.join(root, file);
+    const data = yield* fs.readFileString(target).pipe(Effect.flatMap(decodeManifest));
 
-      yield* fs.writeFileString(target, JSON.stringify({ ...data, ...changes }));
-    });
+    yield* fs.writeFileString(target, JSON.stringify({ ...data, ...changes }));
+  });
 
   return {
     check: runScript(root, path.join(repo, "src/manifests/check.ts")),
@@ -39,18 +38,18 @@ const fixture = Effect.gen(function* () {
   };
 });
 
-test("a matching static plugin passes silently", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { check } = yield* fixture;
-      const result = yield* check;
+it.live(
+  "a matching static plugin passes silently",
+  Effect.fnUntraced(function* () {
+    const { check } = yield* fixture();
+    const result = yield* check;
 
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout + result.stderr).toBe("");
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ));
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout + result.stderr).toBe("");
+  }, Effect.provide(BunServices.layer)),
+);
 
-test.each([
+const inconsistentDeclarations = [
   [".claude-plugin/plugin.json", { version: "0.0.0" }],
   [".grok-plugin/plugin.json", { skills: "./elsewhere" }],
   ["package.json", { pi: { skills: ["./skills/composio"] } }],
@@ -72,63 +71,64 @@ test.each([
   ["package.json", { dependencies: { runtime: "1" } }],
   ["package.json", { scripts: { prepare: "node setup.js" } }],
   ["package.json", { pi: { skills: ["./skills"], extensions: ["./entry.ts"] } }],
-] as const)("reports inconsistent or executable declarations in %s", (path, changes) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { patch, check } = yield* fixture;
+] as const;
 
-      yield* patch(path, changes);
-      const result = yield* check;
+it.live.each(inconsistentDeclarations.map(([path, changes]) => ({ path, changes })))(
+  "reports inconsistent or executable declarations in $path",
+  Effect.fnUntraced(function* ({ path, changes }) {
+    const { patch, check } = yield* fixture();
 
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain(path);
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ),
+    yield* patch(path, changes);
+    const result = yield* check;
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(path);
+  }, Effect.provide(BunServices.layer)),
 );
 
-test("a missing manifest names the harness and file", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { remove, check } = yield* fixture;
+it.live(
+  "a missing manifest names the harness and file",
+  Effect.fnUntraced(function* () {
+    const { remove, check } = yield* fixture();
 
-      yield* remove(".antigravity-plugin/plugin.json");
-      expect((yield* check).stderr).toMatch(/antigravity.*\.antigravity-plugin\/plugin.json/i);
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ));
+    yield* remove(".antigravity-plugin/plugin.json");
+    expect((yield* check).stderr).toMatch(/antigravity.*\.antigravity-plugin\/plugin.json/i);
+  }, Effect.provide(BunServices.layer)),
+);
 
-test("an unreadable manifest reports only its read failure", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { remove, check } = yield* fixture;
+it.live(
+  "an unreadable manifest reports only its read failure",
+  Effect.fnUntraced(function* () {
+    const { remove, check } = yield* fixture();
 
-      yield* remove(".claude-plugin/plugin.json");
-      const lines = (yield* check).stderr.split("\n").filter((line) => line.includes(".claude-plugin/plugin.json"));
+    yield* remove(".claude-plugin/plugin.json");
+    const lines = (yield* check).stderr.split("\n").filter((line) => line.includes(".claude-plugin/plugin.json"));
 
-      expect(lines).toHaveLength(1);
-      expect(lines[0]).toContain("NotFound");
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("NotFound");
+  }, Effect.provide(BunServices.layer)),
+);
 
-test("an invalid package version skips the harness version comparisons", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { patch, check } = yield* fixture;
+it.live(
+  "an invalid package version skips the harness version comparisons",
+  Effect.fnUntraced(function* () {
+    const { patch, check } = yield* fixture();
 
-      yield* patch("package.json", { version: "next" });
-      const result = yield* check;
+    yield* patch("package.json", { version: "next" });
+    const result = yield* check;
 
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain("pi package.json: expected an x.y.z version");
-      expect(result.stderr).not.toContain("expected version");
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ));
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("pi package.json: expected an x.y.z version");
+    expect(result.stderr).not.toContain("expected version");
+  }, Effect.provide(BunServices.layer)),
+);
 
-test("rejects hooks nested in a skill", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { write, check } = yield* fixture;
+it.live(
+  "rejects hooks nested in a skill",
+  Effect.fnUntraced(function* () {
+    const { write, check } = yield* fixture();
 
-      yield* write("skills/composio/hooks.json", "{}");
-      expect((yield* check).stderr).toContain("skills/composio/hooks.json");
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  ));
+    yield* write("skills/composio/hooks.json", "{}");
+    expect((yield* check).stderr).toContain("skills/composio/hooks.json");
+  }, Effect.provide(BunServices.layer)),
+);

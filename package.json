@@ -30,6 +30,7 @@
     "@oxlint/plugins": "1.96.0",
     "@stylistic/eslint-plugin": "6.0.1",
     "@types/bun": "1.4.5",
+    "@voila.dev/effect-bun-test": "4.0.4",
     "effect": "4.2.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.96.0",
