@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
+import { userInfo } from "node:os";
 import type { Harness } from "./harness";
 
 export interface Cell {
@@ -19,18 +20,20 @@ export const createCell = (host: Harness) =>
     const binDir = path.join(root, "bin");
     const tmp = path.join(root, "tmp");
     const configDir = host.configEnv === "HOME" ? home : path.join(home, "host-config");
+    // Claude Code reads the login keychain from ~/Library/Keychains on macOS.
+    const envHome = host.id === "claude" && process.platform === "darwin" ? userInfo().homedir : home;
 
     for (const dir of [cwd, binDir, tmp, configDir]) {
       yield* fs.makeDirectory(dir, { recursive: true });
     }
 
-    return {
+    const cell: Cell = {
       root,
       home,
       cwd,
       binDir,
       env: {
-        HOME: home,
+        HOME: envHome,
         PATH: [binDir, "/usr/bin", "/bin"].join(path.sep === "\\" ? ";" : ":"),
         TMPDIR: tmp,
         XDG_CONFIG_HOME: path.join(home, ".config"),
@@ -42,5 +45,7 @@ export const createCell = (host: Harness) =>
         ...host.environment,
         [host.configEnv]: configDir,
       },
-    } satisfies Cell;
+    };
+
+    return cell;
   });

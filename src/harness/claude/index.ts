@@ -29,7 +29,8 @@ export const claude: Harness = {
     "--verbose",
     ...(model === undefined ? [] : ["--model", model]),
     "--allowedTools",
-    "Bash(composio:*)",
+    "Bash",
+    "Read",
     "Skill",
   ],
   listSkills: ({ run }) =>
