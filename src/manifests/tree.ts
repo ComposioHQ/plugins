@@ -1,4 +1,5 @@
-import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
+import type { PlatformError } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
 import { plugin } from "../harness/plugin";
 
 export const manifestFields = {

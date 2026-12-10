@@ -194,20 +194,23 @@ const main = Effect.gen(function* () {
   const documented = [...harnesses, openCodeDocs];
   const check = args[0] === "--check";
   const selected = args.slice(check ? 1 : 0);
-  const hosts =
-    selected.length === 0
-      ? documented
-      : yield* Effect.forEach(selected, (name) => {
-          const host = documented.find((item) => item.id === name);
 
-          return host
-            ? Effect.succeed(host)
-            : Effect.fail(
-                new DocsRefreshError({
-                  message: "Use docs:refresh [--check] [claude|codex|pi|antigravity|grok|opencode ...]",
-                }),
-              );
-        });
+  let hosts = documented;
+
+  if (selected.length > 0) {
+    hosts = yield* Effect.forEach(selected, (name) => {
+      const host = documented.find((item) => item.id === name);
+
+      return host
+        ? Effect.succeed(host)
+        : Effect.fail(
+            new DocsRefreshError({
+              message: "Use docs:refresh [--check] [claude|codex|pi|antigravity|grok|opencode ...]",
+            }),
+          );
+    });
+  }
+
   const versions = yield* readLockedToolVersions(
     root,
     hosts.map((host) => host.binary),

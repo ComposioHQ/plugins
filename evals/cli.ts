@@ -125,10 +125,14 @@ const main = Effect.gen(function* () {
     for (const environment of ["cli", "no-cli"] as const) {
       for (let repeat = 1; repeat <= repeats; repeat++) {
         for (const arm of arms) {
-          const outcome: Outcome =
-            arm.blocker !== undefined
-              ? { status: "blocked", reason: arm.blocker }
-              : yield* runCell(host, arm.path, environment, scenario.prompt);
+          let outcome: Outcome;
+
+          if (arm.blocker !== undefined) {
+            outcome = { status: "blocked", reason: arm.blocker };
+          } else {
+            outcome = yield* runCell(host, arm.path, environment, scenario.prompt);
+          }
+
           const row: Row = { host: host.id, environment, arm: arm.name, repeat, ...outcome };
 
           rows.push(row);

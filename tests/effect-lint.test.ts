@@ -9,7 +9,7 @@ const lintOutput = Schema.fromJsonString(
   }),
 );
 
-test("the repository config enforces both Effect rules on runtime code", () =>
+test("the repository config scopes runner rules and checks statement spacing", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -25,17 +25,7 @@ test("the repository config enforces both Effect rules on runtime code", () =>
 
       yield* fs.writeFileString(config, original.replace("./" + rules, path.join(root, rules)));
 
-      const source = `
-      import { Context, Effect } from "effect";
-      class Client extends Context.Service<Client, {}>()("Client") {
-        static make = Effect.gen(function* () {
-          yield* load.pipe(Effect.orDie);
-          return {};
-        });
-      }
-      const result = load.pipe(Effect.mapError(() => new Failed()));
-    `;
-      const lint = (filename: string) =>
+      const lint = (filename: string, source: string) =>
         Effect.gen(function* () {
           const file = path.join(cwd, filename);
 
@@ -49,12 +39,24 @@ test("the repository config enforces both Effect rules on runtime code", () =>
 
           return {
             status: result.exitCode,
-            rules: output.diagnostics.map(({ code }) => code).filter((code) => code.startsWith("composio-effect(")),
+            rules: output.diagnostics.map(({ code }) => code),
           };
         });
+      const effectSource = `
+        import { Context, Effect } from "effect";
+
+        class Client extends Context.Service<Client, {}>()("Client") {
+          static make = Effect.gen(function* () {
+            yield* load.pipe(Effect.orDie);
+            return {};
+          });
+        }
+
+        const result = load.pipe(Effect.mapError(() => new Failed()));
+      `;
 
       for (const file of ["src/lint-fixture.ts", "scripts/lint-fixture.ts", "evals/lint-fixture.ts"]) {
-        expect(yield* lint(file)).toEqual({
+        expect(yield* lint(file, effectSource)).toEqual({
           status: 1,
           rules: expect.arrayContaining([
             "composio-effect(require-cause-when-narrowing)",
@@ -63,6 +65,56 @@ test("the repository config enforces both Effect rules on runtime code", () =>
         });
       }
 
-      expect((yield* lint("tests/lint-fixture.ts")).rules).toEqual([]);
+      expect(
+        (yield* lint("tests/lint-fixture.ts", effectSource)).rules.filter((code) =>
+          code.startsWith("composio-effect("),
+        ),
+      ).toEqual([]);
+
+      const conditionalSource = `
+        export async function respond(enabled: boolean, cached: boolean) {
+          return enabled ? (cached ? "cached" : "ready") : await Promise.resolve("pending");
+        }
+
+        export function* run(enabled: boolean, task: Generator<never, string>) {
+          return enabled ? yield* task : "skipped";
+        }
+      `;
+      const conditionalDiagnostics = yield* lint("src/conditional-fixture.ts", conditionalSource);
+
+      expect(conditionalDiagnostics.status).toBe(1);
+      expect([...conditionalDiagnostics.rules].sort()).toEqual([
+        "eslint(no-nested-ternary)",
+        "eslint-js(no-restricted-syntax)",
+        "eslint-js(no-restricted-syntax)",
+      ]);
+      expect(yield* lint("tests/conditional-fixture.ts", conditionalSource)).toEqual({ status: 0, rules: [] });
+
+      const allowedSource = `
+        export function respond(enabled: boolean, task: () => Promise<string>) {
+          const label = enabled ? "ready" : "pending";
+          const callback = enabled ? async () => await task() : async () => label;
+
+          return callback;
+        }
+      `;
+
+      expect(yield* lint("src/allowed-fixture.ts", allowedSource)).toEqual({ status: 0, rules: [] });
+
+      const spacingSource = `
+        import { format } from "node:util";
+        export function respond(enabled: boolean) {
+          const label = enabled ? "ready" : "pending";
+
+          const response = format("Status %s", label);
+          return response;
+        }
+      `;
+      const spacingRule = "stylistic(padding-line-between-statements)";
+
+      expect(yield* lint("src/spacing-fixture.ts", spacingSource)).toEqual({
+        status: 1,
+        rules: [spacingRule, spacingRule, spacingRule],
+      });
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   ));

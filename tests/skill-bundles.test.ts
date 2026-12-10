@@ -1,5 +1,6 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
-import { Effect, FileSystem, Path, Scope } from "effect";
+import type { Scope } from "effect";
+import { Effect, FileSystem, Path } from "effect";
 import { describe, expect, test } from "bun:test";
 import { buildSkillBundles } from "../scripts/build-skill-bundles";
 import { runCommand } from "../scripts/lib/command";

@@ -20,14 +20,15 @@ export function hasAuthenticationError(stderr: string, stdout: string): boolean 
   if (auth.test(stderr)) return true;
 
   for (const event of events(stdout)) {
-    const error =
-      event.type === "error" || event.type === "turn.failed"
-        ? (object(event.error).message ?? event.message ?? event.error)
-        : event.is_error === true
-          ? event.result
-          : event.event === "result"
-            ? object(event.result).error
-            : undefined;
+    let error: unknown;
+
+    if (event.type === "error" || event.type === "turn.failed") {
+      error = object(event.error).message ?? event.message ?? event.error;
+    } else if (event.is_error === true) {
+      error = event.result;
+    } else if (event.event === "result") {
+      error = object(event.result).error;
+    }
 
     if (typeof error === "string" && auth.test(error)) return true;
   }
@@ -64,7 +65,10 @@ export const runCell = (host: Harness, source: string, environment: Environment,
           message: (installed.status === "failed" ? "condition-not-established " : "") + installed.reason,
         });
 
-      const log = environment === "cli" ? yield* installShim(cell) : undefined;
+      let log: string | undefined;
+
+      if (environment === "cli") log = yield* installShim(cell);
+
       const result = yield* capture(
         ChildProcess.make(installed.binary, host.headlessArgs(prompt), {
           cwd: cell.cwd,
@@ -83,7 +87,11 @@ export const runCell = (host: Harness, source: string, environment: Environment,
             Effect.fail(new EvalCaseFailed({ message: "host-process-error", cause })),
         }),
       );
-      const invoked = log === undefined ? false : yield* fs.exists(log);
+
+      let invoked = false;
+
+      if (log !== undefined) invoked = yield* fs.exists(log);
+
       const output = result.stdout.toString();
 
       if (result.exitCode !== 0) {

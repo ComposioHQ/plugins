@@ -6,6 +6,9 @@
     { "name": "stylistic", "specifier": "@stylistic/eslint-plugin" }
   ],
   "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-imports": ["error", { "prefer": "type-imports", "fixStyle": "separate-type-imports" }],
     "stylistic/no-multiple-empty-lines": ["error", { "max": 1 }],
     "stylistic/padding-line-between-statements": [
       "error",
@@ -41,6 +44,7 @@
       "rules": {
         "composio-effect/require-cause-when-narrowing": "error",
         "composio-effect/no-ordie-in-service-construction": "error",
+        "eslint/no-nested-ternary": "error",
         "no-restricted-imports": [
           "error",
           {
@@ -60,6 +64,10 @@
         ],
         "eslint-js/no-restricted-syntax": [
           "error",
+          {
+            "selector": "ConditionalExpression > :matches(YieldExpression.consequent[delegate=true], YieldExpression.alternate[delegate=true], AwaitExpression.consequent, AwaitExpression.alternate)",
+            "message": "Use if/else when a ternary branch directly awaits or yields an Effect."
+          },
           {
             "selector": "TryStatement",
             "message": "Use Effect.try, Effect.tryPromise, or typed Effect error recovery instead of try/catch."

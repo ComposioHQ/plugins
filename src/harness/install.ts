@@ -30,16 +30,20 @@ export const installAndList = (host: Harness, source: string, cell: Cell, search
     const PATH = searchPath ?? (yield* Config.String("PATH").pipe(Config.withDefault("")));
     // Resolve mise shims before moving the child into its isolated working directory.
     const mise = Bun.which("mise", { PATH });
-    const shim = mise
-      ? yield* run(
-          ChildProcess.make(mise, ["which", host.binary], {
-            cwd: root,
-            stdin: "ignore",
-            forceKillAfter: "1 second",
-          }),
-          "5 seconds",
-        ).pipe(Effect.orElseSucceed(() => ""))
-      : "";
+
+    let shim = "";
+
+    if (mise) {
+      shim = yield* run(
+        ChildProcess.make(mise, ["which", host.binary], {
+          cwd: root,
+          stdin: "ignore",
+          forceKillAfter: "1 second",
+        }),
+        "5 seconds",
+      ).pipe(Effect.orElseSucceed(() => ""));
+    }
+
     const binary = shim.trim() || Bun.which(host.binary, { PATH });
 
     if (!binary) {
