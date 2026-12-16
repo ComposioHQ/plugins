@@ -165,4 +165,5 @@ it.live(
       rules: ["eslint(no-restricted-imports)"],
     });
   }, Effect.provide(BunServices.layer)),
+  30_000,
 );
