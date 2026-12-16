@@ -6,6 +6,7 @@ on:
     paths:
       - "skills/**"
       - "experiments/**"
+      - "src/experiments/**"
       - "scripts/build-skill-bundles.ts"
       - "scripts/publish-skills.ts"
       - ".github/workflows/publish-skills.yml"

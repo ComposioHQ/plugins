@@ -1,16 +1,13 @@
 {
-  "defaultVariant": "legacy-cli",
+  "stable": "legacy-cli",
   "variants": {
-    "control": {
-      "weight": 0
-    },
+    "control": {},
     "legacy-cli": {
-      "weight": 100,
       "skill": "experiments/legacy-cli"
     },
     "prefer-composio": {
-      "weight": 0,
       "overlay": "experiments/prefer-composio"
     }
-  }
+  },
+  "experiment": null
 }

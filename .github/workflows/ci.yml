@@ -25,6 +25,7 @@ jobs:
       - run: bun test
       - run: bun run check:manifests
       - run: bun run lint:skills
+      - run: bun run check:skill-experiment
       - name: Validate the packaged plugin on native harnesses
         run: |
           bun run build:release "$RUNNER_TEMP/plugin"

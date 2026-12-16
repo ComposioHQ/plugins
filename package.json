@@ -19,6 +19,7 @@
     "set-version": "bun scripts/set-version.ts",
     "build:release": "bun scripts/build-release-tree.ts",
     "build:skills-manifest": "bun scripts/build-skill-bundles.ts",
+    "check:skill-experiment": "bun scripts/check-skill-experiment.ts",
     "lint": "oxlint src scripts evals tests tools",
     "format": "oxfmt '{src,scripts,evals,tests,tools}/**/*.ts'",
     "format:check": "oxfmt --check '{src,scripts,evals,tests,tools}/**/*.ts'",

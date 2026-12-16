@@ -31,26 +31,20 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
   );
 
   it.effect(
-    "the zero-weight experiment bundles the same skill and references the local eval uses",
+    "the prefer-composio bundle ships the same skill and references the local eval uses",
     Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = path.resolve(import.meta.dir, "../..");
       const outDir = yield* fs.makeTempDirectoryScoped({ prefix: "phase-3-bundles-" });
       const evalTree = yield* fs.makeTempDirectoryScoped({ prefix: "phase-3-overlay-" });
-      const manifest = yield* buildSkillBundles({
+
+      yield* buildSkillBundles({
         root,
         outDir,
         commit: "0123456789abcdef",
         baseDownloadUrl: "https://example.com/bundles",
       });
-      const control = manifest.variants.control;
-      const experiment = manifest.variants["prefer-composio"];
-
-      expect(control.weight).toBe(0);
-      expect(experiment.weight).toBe(0);
-      expect(experiment.sha256).not.toBe(control.sha256);
-
       yield* fs.copy(path.join(root, "skills"), path.join(evalTree, "skills"));
       yield* applyNamedVariant(root, evalTree, "prefer-composio");
 

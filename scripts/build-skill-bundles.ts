@@ -2,11 +2,15 @@ import { Clock, Console, Data, Effect, FileSystem, Path, Schema } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
 import pkg from "../package.json";
 import { checkEntrySize, lintSkill } from "../src/authoring/lint";
+import { BUCKETS, Experiment, VariantName } from "../src/experiments/assign";
+import { MANIFEST_V1, MANIFEST_V2, type ManifestV1, type ManifestV2 } from "../src/experiments/manifest";
 import { checkedCommand } from "./lib/command";
 import { copyStaticTree } from "./lib/static-tree";
 
 const buildFlags = {
-  out: Flag.String("out").pipe(Flag.withDescription("Output directory for bundles and manifest.json")),
+  out: Flag.String("out").pipe(
+    Flag.withDescription("Output directory for bundles, manifest.json, and manifest.v2.json"),
+  ),
   commit: Flag.String("commit").pipe(Flag.withDescription("Git commit SHA to stamp into the manifest")),
   baseUrl: Flag.String("base-url").pipe(Flag.withDescription("Base download URL for published bundles")),
 };
@@ -16,15 +20,12 @@ class InvalidSkillBundle extends Schema.TaggedError<InvalidSkillBundle>()("Inval
   cause: Schema.optionalKey(Schema.Unknown),
 }) {}
 
-const variantName = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,63}$/));
-const weight = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const experimentsConfig = Schema.fromJsonString(
   Schema.Struct({
-    defaultVariant: variantName,
+    stable: VariantName,
     variants: Schema.Record(
-      variantName,
+      VariantName,
       Schema.Struct({
-        weight,
         overlay: Schema.optionalKey(Schema.NonEmptyString),
         skill: Schema.optionalKey(Schema.NonEmptyString),
       }).check(
@@ -36,7 +37,20 @@ const experimentsConfig = Schema.fromJsonString(
         ),
       ),
     ),
-  }),
+    experiment: Schema.NullOr(Experiment),
+  }).check(
+    Schema.makeFilter(
+      (config) =>
+        Object.hasOwn(config.variants, config.stable) || `stable "${config.stable}" is not defined in variants.`,
+    ),
+    Schema.makeFilter((config) =>
+      (config.experiment?.arms ?? []).flatMap((arm) =>
+        Object.hasOwn(config.variants, arm.variant)
+          ? []
+          : [`Experiment arm "${arm.variant}" is not defined in variants.`],
+      ),
+    ),
+  ),
 );
 
 // Overlay copies files on top of skills/composio. Skill replaces skills/composio entirely.
@@ -49,25 +63,8 @@ export const SkillSource = Data.taggedEnum<SkillSource>();
 
 const packageVersion = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const SKILL_DIR_NAME = "composio";
-
-export const skillManifest = Schema.fromJsonString(
-  Schema.Struct({
-    schemaVersion: Schema.Literal(1),
-    generatedAt: Schema.String,
-    commit: Schema.String,
-    defaultVariant: variantName,
-    variants: Schema.Record(
-      variantName,
-      Schema.Struct({
-        version: Schema.String,
-        weight,
-        url: Schema.String,
-        sha256: Schema.String,
-      }),
-    ),
-  }),
-);
-type SkillManifestVariant = (typeof skillManifest.Type.variants)[string];
+// Fixed metadata keeps a bundle's bytes, and so its sha256, a function of its files alone.
+const ZIP_ENTRY_TIME = new Date("2000-01-01T00:00:00Z");
 
 export const readSkillExperiments = (root: string) =>
   Effect.gen(function* () {
@@ -78,17 +75,6 @@ export const readSkillExperiments = (root: string) =>
     const config = yield* Schema.decodeUnknownEffect(experimentsConfig)(contents).pipe(
       Effect.mapError((cause) => new InvalidSkillBundle({ message: `${configPath}: ${cause.message}`, cause })),
     );
-
-    if (!Object.hasOwn(config.variants, config.defaultVariant)) {
-      return yield* new InvalidSkillBundle({
-        message: `defaultVariant "${config.defaultVariant}" is not defined in variants.`,
-      });
-    }
-
-    if (!Object.values(config.variants).some((variant) => variant.weight > 0)) {
-      return yield* new InvalidSkillBundle({ message: "Total variant weight must be greater than 0." });
-    }
-
     const canonicalRoot = yield* fs.realPath(root);
 
     const isOutside = (parent: string, target: string) => {
@@ -128,13 +114,32 @@ export const readSkillExperiments = (root: string) =>
       return Effect.succeed(SkillSource.Base());
     };
 
-    const variants: Record<string, { readonly weight: number; readonly source: SkillSource }> = {};
+    const variants: Record<string, SkillSource> = {};
 
     for (const [name, variant] of Object.entries(config.variants)) {
-      variants[name] = { weight: variant.weight, source: yield* decodeSource(name, variant) };
+      variants[name] = yield* decodeSource(name, variant);
     }
 
-    return { defaultVariant: config.defaultVariant, variants };
+    return { stable: config.stable, variants, experiment: config.experiment };
+  });
+
+const zipReproducibly = (variantStage: string, zipPath: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const entries = (yield* fs.readDirectory(path.join(variantStage, SKILL_DIR_NAME), { recursive: true }))
+      .map((entry) => path.join(SKILL_DIR_NAME, entry))
+      .concat(SKILL_DIR_NAME)
+      .sort();
+
+    for (const entry of entries) {
+      const file = path.join(variantStage, entry);
+
+      yield* fs.chmod(file, (yield* fs.stat(file)).type === "Directory" ? 0o755 : 0o644);
+      yield* fs.utimes(file, ZIP_ENTRY_TIME, ZIP_ENTRY_TIME);
+    }
+
+    yield* checkedCommand("zip", ["-q", "-X", zipPath, ...entries], { cwd: variantStage, env: { TZ: "UTC" } });
   });
 
 export const buildSkillBundles = (options: {
@@ -169,14 +174,14 @@ export const buildSkillBundles = (options: {
 
     yield* fs.makeDirectory(outDir, { recursive: true });
     const staging = yield* fs.makeTempDirectoryScoped({ prefix: "composio-skill-bundles-" });
-    const manifestVariants: Record<string, SkillManifestVariant> = {};
+    const bundles: Record<string, { readonly sha256: string; readonly url: string }> = {};
     const assets: string[] = [];
 
-    for (const [name, variant] of Object.entries(config.variants)) {
+    for (const [name, source] of Object.entries(config.variants)) {
       const variantStage = path.join(staging, name);
       const skillStage = path.join(variantStage, SKILL_DIR_NAME);
 
-      yield* SkillSource.$match(variant.source, {
+      yield* SkillSource.$match(source, {
         Base: () => copyStaticTree(baseSkillDir, skillStage),
         Overlay: ({ path: overlay }) =>
           copyStaticTree(baseSkillDir, skillStage).pipe(Effect.andThen(copyStaticTree(overlay, skillStage))),
@@ -187,7 +192,7 @@ export const buildSkillBundles = (options: {
       const lintErrors = yield* lintSkill(staged);
 
       // A skill variant is a verbatim snapshot users already have, so the authoring size budget does not apply.
-      if (!SkillSource.$is("Skill")(variant.source)) lintErrors.push(...(yield* checkEntrySize(staged)));
+      if (!SkillSource.$is("Skill")(source)) lintErrors.push(...(yield* checkEntrySize(staged)));
 
       if (lintErrors.length > 0) {
         return yield* new InvalidSkillBundle({
@@ -198,33 +203,49 @@ export const buildSkillBundles = (options: {
       const filename = `composio-skill-${name}-${shortSha}.zip`;
       const zipPath = path.join(staging, filename);
 
-      yield* checkedCommand("zip", ["-rq", zipPath, SKILL_DIR_NAME], { cwd: variantStage });
+      yield* zipReproducibly(variantStage, zipPath);
       const bytes = yield* fs.readFile(zipPath);
       const digest = yield* Effect.tryPromise({
         try: () => crypto.subtle.digest("SHA-256", new Uint8Array(bytes)),
         catch: (cause) => new InvalidSkillBundle({ message: `Could not hash ${filename}.`, cause }),
       });
-      const sha256 = new Uint8Array(digest).toHex();
 
-      manifestVariants[name] = {
-        version: `${pkg.version}+${shortSha}`,
-        weight: variant.weight,
-        url: `${baseUrl}/${filename}`,
-        sha256,
-      };
+      bundles[name] = { sha256: new Uint8Array(digest).toHex(), url: `${baseUrl}/${filename}` };
       assets.push(filename);
     }
 
-    const manifest: typeof skillManifest.Type = {
+    const stable = bundles[config.stable];
+    const v1: ManifestV1 = {
       schemaVersion: 1,
       generatedAt: options.generatedAt ?? new Date(yield* Clock.currentTimeMillis).toISOString(),
       commit: options.commit,
-      defaultVariant: config.defaultVariant,
-      variants: manifestVariants,
+      defaultVariant: config.stable,
+      variants: Object.fromEntries(
+        Object.entries(bundles).map(([name, bundle]) => [
+          name,
+          { version: `${pkg.version}+${shortSha}`, weight: name === config.stable ? 100 : 0, ...bundle },
+        ]),
+      ),
+    };
+    const v2: ManifestV2 = {
+      schemaVersion: 2,
+      commit: options.commit,
+      stable: { variant: config.stable, ...stable },
+      bundles: Object.fromEntries((config.experiment?.arms ?? []).map((arm) => [arm.variant, bundles[arm.variant]])),
+      experiment:
+        config.experiment === null
+          ? null
+          : {
+              id: config.experiment.id,
+              coverage: config.experiment.coverage,
+              buckets: BUCKETS,
+              arms: config.experiment.arms,
+            },
     };
 
-    yield* fs.writeFileString(path.join(staging, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
-    assets.push("manifest.json");
+    yield* fs.writeFileString(path.join(staging, MANIFEST_V1), JSON.stringify(v1, null, 2) + "\n");
+    yield* fs.writeFileString(path.join(staging, MANIFEST_V2), JSON.stringify(v2, null, 2) + "\n");
+    assets.push(MANIFEST_V1, MANIFEST_V2);
     const output = yield* fs.makeTempDirectoryScoped({ directory: outDir, prefix: ".skill-bundles-" });
 
     for (const asset of assets) {
@@ -235,13 +256,13 @@ export const buildSkillBundles = (options: {
       yield* fs.rename(path.join(output, asset), path.join(outDir, asset));
     }
 
-    return manifest;
+    return { v1, v2 };
   }).pipe(Effect.scoped);
 
 const buildCommand = Command.make("build-skill-bundles", buildFlags, (options) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const manifest = yield* buildSkillBundles({
+    const { v2 } = yield* buildSkillBundles({
       root: path.resolve(import.meta.dir, ".."),
       outDir: options.out,
       commit: options.commit,
@@ -249,7 +270,7 @@ const buildCommand = Command.make("build-skill-bundles", buildFlags, (options) =
     });
 
     yield* Console.log(
-      `Built ${Object.keys(manifest.variants).length} skill bundle(s) at ${path.resolve(options.out)}`,
+      `Built skill bundles at ${path.resolve(options.out)} (stable ${v2.stable.variant}, experiment ${v2.experiment?.id ?? "none"})`,
     );
   }),
 );

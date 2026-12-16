@@ -1,35 +1,37 @@
-import * as BunRuntime from "@effect/platform-bun/BunRuntime";
-import * as BunServices from "@effect/platform-bun/BunServices";
 import { Config, Console, Effect, FileSystem, Option, Path, Schema } from "effect";
-import { buildSkillBundles, skillManifest } from "./build-skill-bundles";
+import { frozenExperimentChanges, MANIFEST_V1, MANIFEST_V2, ManifestV1, ManifestV2 } from "../src/experiments/manifest";
+import { buildSkillBundles } from "./build-skill-bundles";
 import { checkedCommand, runCommand } from "./lib/command";
 
-const MANIFEST_BRANCH = "skills-manifest";
+const MANIFEST_REF = "refs/heads/skills-manifest";
+
+class FrozenExperimentChanged extends Schema.TaggedError<FrozenExperimentChanged>()("FrozenExperimentChanged", {
+  message: Schema.String,
+}) {}
+
+class InvalidPublishedManifest extends Schema.TaggedError<InvalidPublishedManifest>()("InvalidPublishedManifest", {
+  message: Schema.String,
+  cause: Schema.Unknown,
+}) {}
 
 const publishReleaseAssets = (tag: string, sha: string, outDir: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const manifests = [MANIFEST_V1, MANIFEST_V2];
     const assets = (yield* fs.readDirectory(outDir))
-      .filter((file) => file.endsWith(".zip") || file === "manifest.json")
+      .filter((file) => file.endsWith(".zip") || manifests.includes(file))
       .map((file) => path.join(outDir, file));
     const existing = yield* runCommand("gh", ["release", "view", tag]);
 
     if (existing.exitCode === 0) {
-      // Reuse published ZIPs and their matching manifest on reruns so client checksums stay valid.
-      const downloaded = yield* runCommand("gh", [
-        "release",
-        "download",
-        tag,
-        "-p",
-        "manifest.json",
-        "-D",
-        outDir,
-        "--clobber",
-      ]);
+      // Reuse published ZIPs and their matching manifests on reruns so client checksums stay valid.
+      const downloads = yield* Effect.forEach(manifests, (manifest) =>
+        runCommand("gh", ["release", "download", tag, "-p", manifest, "-D", outDir, "--clobber"]),
+      );
 
-      if (downloaded.exitCode === 0) {
-        yield* Console.log(`Reusing published release ${tag} and its manifest.json.`);
+      if (downloads.every((download) => download.exitCode === 0)) {
+        yield* Console.log(`Reusing published release ${tag} and its manifests.`);
         return;
       }
 
@@ -53,45 +55,69 @@ const publishReleaseAssets = (tag: string, sha: string, outDir: string) =>
 
 const previousManifest = Schema.fromJsonString(Schema.Struct({ commit: Schema.NonEmptyString }));
 
-const updateManifestBranch = (repoRoot: string, sha: string, manifestPath: string) =>
+/** Reads the skills-manifest branch head and the manifests it serves. None means the branch does not exist yet. */
+export const readPublishedManifests = (repoRoot: string) =>
+  Effect.gen(function* () {
+    const cwd = { cwd: repoRoot };
+    const remoteLine = yield* checkedCommand("git", ["ls-remote", "--heads", "origin", MANIFEST_REF], cwd);
+    const head = remoteLine.split(/\s+/)[0];
+
+    if (!head) return Option.none();
+
+    yield* checkedCommand("git", ["fetch", "--no-tags", "origin", head], cwd);
+    const v1 = yield* runCommand("git", ["show", `${head}:${MANIFEST_V1}`], cwd);
+    const v2 = yield* runCommand("git", ["show", `${head}:${MANIFEST_V2}`], cwd);
+    const commit = Option.map(Schema.decodeUnknownOption(previousManifest)(v1.stdout), (manifest) => manifest.commit);
+
+    if (v2.exitCode !== 0) return Option.some({ head, commit, manifest: Option.none<ManifestV2>() });
+
+    const manifest = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ManifestV2))(v2.stdout).pipe(
+      Effect.mapError(
+        (cause) => new InvalidPublishedManifest({ message: `Published ${MANIFEST_V2}: ${cause.message}`, cause }),
+      ),
+    );
+
+    return Option.some({ head, commit, manifest: Option.some(manifest) });
+  });
+
+export const requireFrozenExperiment = (published: Option.Option<ManifestV2>, next: ManifestV2) => {
+  const changes = Option.match(published, {
+    onNone: () => [],
+    onSome: (manifest) => frozenExperimentChanges(manifest, next),
+  });
+
+  if (changes.length === 0) return Effect.void;
+
+  return Effect.fail(
+    new FrozenExperimentChanged({
+      message: [
+        ...changes,
+        "Only coverage may change while an experiment runs. Start a new experiment id to change its content.",
+      ].join("\n"),
+    }),
+  );
+};
+
+const updateManifestBranch = (repoRoot: string, sha: string, outDir: string, previous: Option.Option<string>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const cwd = { cwd: repoRoot };
     const gitDir = yield* checkedCommand("git", ["rev-parse", "--absolute-git-dir"], cwd);
-    const ref = `refs/heads/${MANIFEST_BRANCH}`;
-    const remoteLine = yield* checkedCommand("git", ["ls-remote", "--heads", "origin", ref], cwd);
-    const previous = remoteLine.split(/\s+/)[0];
-    const parents = previous ? ["-p", previous] : [];
-
-    if (previous) {
-      yield* checkedCommand("git", ["fetch", "--no-tags", "origin", previous], cwd);
-      const published = yield* runCommand("git", ["show", `${previous}:manifest.json`], cwd);
-
-      if (published.exitCode === 0) {
-        const parsed = Schema.decodeUnknownOption(previousManifest)(published.stdout);
-
-        if (Option.isSome(parsed) && parsed.value.commit !== sha) {
-          const ancestor = yield* runCommand("git", ["merge-base", "--is-ancestor", sha, parsed.value.commit], cwd);
-
-          if (ancestor.exitCode === 0) {
-            yield* Console.log(`Skipping manifest update: ${parsed.value.commit} is already newer than ${sha}.`);
-            return;
-          }
-        }
-      }
-    }
-
     const workDir = yield* fs.makeTempDirectoryScoped({ prefix: "composio-manifest-branch-" });
 
-    yield* fs.copyFile(manifestPath, path.join(workDir, "manifest.json"));
+    for (const manifest of [MANIFEST_V1, MANIFEST_V2]) {
+      yield* fs.copyFile(path.join(outDir, manifest), path.join(workDir, manifest));
+    }
+
     const gitOptions = {
       cwd: workDir,
       env: { GIT_DIR: gitDir, GIT_WORK_TREE: workDir, GIT_INDEX_FILE: path.join(workDir, ".index") },
     };
 
-    yield* checkedCommand("git", ["add", "--force", "--", "manifest.json"], gitOptions);
+    yield* checkedCommand("git", ["add", "--force", "--", MANIFEST_V1, MANIFEST_V2], gitOptions);
     const tree = yield* checkedCommand("git", ["write-tree"], gitOptions);
+    const parents = Option.match(previous, { onNone: () => [], onSome: (head) => ["-p", head] });
     const commit = yield* checkedCommand(
       "git",
       [
@@ -107,9 +133,12 @@ const updateManifestBranch = (repoRoot: string, sha: string, manifestPath: strin
       ],
       gitOptions,
     );
-    const lease = previous ? [`--force-with-lease=${ref}:${previous}`] : [];
+    const lease = Option.match(previous, {
+      onNone: () => [],
+      onSome: (head) => [`--force-with-lease=${MANIFEST_REF}:${head}`],
+    });
 
-    yield* checkedCommand("git", ["push", ...lease, "origin", `${commit}:${ref}`], cwd);
+    yield* checkedCommand("git", ["push", ...lease, "origin", `${commit}:${MANIFEST_REF}`], cwd);
   }).pipe(Effect.scoped);
 
 export const publishSkills = (options: {
@@ -122,21 +151,48 @@ export const publishSkills = (options: {
     const path = yield* Path.Path;
     const { repoRoot, repository, sha } = options;
     const tag = `skills-${sha.slice(0, 7)}`;
+    const published = yield* readPublishedManifests(repoRoot);
+    const publishedCommit = Option.flatMap(published, (branch) => branch.commit);
+
+    if (Option.isSome(publishedCommit) && publishedCommit.value !== sha) {
+      const ancestor = yield* runCommand("git", ["merge-base", "--is-ancestor", sha, publishedCommit.value], {
+        cwd: repoRoot,
+      });
+
+      if (ancestor.exitCode === 0) {
+        yield* Console.log(`Skipping publish: ${publishedCommit.value} is already newer than ${sha}.`);
+        return;
+      }
+    }
+
     const outDir = yield* fs.makeTempDirectoryScoped({ prefix: "composio-skill-publish-" });
-    const manifest = yield* buildSkillBundles({
+    const { v2 } = yield* buildSkillBundles({
       root: repoRoot,
       outDir,
       commit: sha,
       baseDownloadUrl: `https://github.com/${repository}/releases/download/${tag}`,
     });
 
-    yield* Console.log(`Built ${Object.keys(manifest.variants).length} skill bundle(s) for ${tag}.`);
-
+    yield* requireFrozenExperiment(
+      Option.flatMap(published, (branch) => branch.manifest),
+      v2,
+    );
+    yield* Console.log(
+      `Built skill bundles for ${tag}. Stable ${v2.stable.variant}, experiment ${v2.experiment?.id ?? "none"}.`,
+    );
     yield* publishReleaseAssets(tag, sha, outDir);
-    const manifestPath = path.join(outDir, "manifest.json");
-
-    yield* Schema.decodeUnknownEffect(skillManifest)(yield* fs.readFileString(manifestPath));
-    yield* updateManifestBranch(repoRoot, sha, manifestPath);
+    yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ManifestV1))(
+      yield* fs.readFileString(path.join(outDir, MANIFEST_V1)),
+    );
+    yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ManifestV2))(
+      yield* fs.readFileString(path.join(outDir, MANIFEST_V2)),
+    );
+    yield* updateManifestBranch(
+      repoRoot,
+      sha,
+      outDir,
+      Option.map(published, (branch) => branch.head),
+    );
   }).pipe(Effect.scoped);
 
 const main = Effect.gen(function* () {
@@ -154,5 +210,8 @@ const main = Effect.gen(function* () {
 });
 
 if (import.meta.main) {
+  const BunRuntime = await import("@effect/platform-bun/BunRuntime");
+  const BunServices = await import("@effect/platform-bun/BunServices");
+
   BunRuntime.runMain(main.pipe(Effect.provide(BunServices.layer)));
 }
