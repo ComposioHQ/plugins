@@ -34,7 +34,7 @@ Run `bun run eval --id composio/triggers --ref HEAD --variant concise` to compar
 
 Run `bun run eval --id composio/phase-3-smoke --harness claude --model haiku --env cli --ref main` for a 12-task smoke check. Use `composio/phase-3-benchmark` for the full set of 28 app tasks, 28 live web tasks and 42 negative tasks. Use `--env no-cli` to check routing without the CLI and `--variant prefer-composio` to include the experimental skill. The Phase 3 suites default to one repeat per task. The `--model` override requires a Claude or Codex harness selection.
 
-`experiments/skills.json` defines the published skill variants. An `overlay` variant copies its files on top of `skills/composio`, while a `skill` variant such as `legacy-cli` replaces it with a complete skill tree and is exempt from the 8,000-byte `SKILL.md` limit.
+`experiments/skills.json` defines the published skill variants, the stable variant, and the running experiment. An `overlay` variant copies its files on top of `skills/composio`, while a `skill` variant such as `legacy-cli` replaces it with a complete skill tree and is exempt from the 8,000-byte `SKILL.md` limit. See [Run a skill experiment](authoring.md#run-a-skill-experiment) to start, ramp, or end an experiment.
 
 The local runner scores routing evidence from the CLI shim and harness events. It reports positive and negative results separately. The JSON report identifies blocked tasks, which do not contribute to the completed count.
 

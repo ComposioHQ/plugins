@@ -1,0 +1,646 @@
+[
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "dbdacfba-94e1-4158-a2a0-6038e42c2580",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "5a1fc158-20d5-47e2-8ebb-e455809159d0",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "419ab5f9-22fe-4ea6-aa96-4651e6a84915",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "84dc94e2-370a-4004-b2a1-934591037c8e",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "dbdacfba-94e1-4158-a2a0-6038e42c2580",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "5a1fc158-20d5-47e2-8ebb-e455809159d0",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "419ab5f9-22fe-4ea6-aa96-4651e6a84915",
+    "expected": "legacy-cli"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "84dc94e2-370a-4004-b2a1-934591037c8e",
+    "expected": "legacy-cli"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "49629eb6-e5b6-42fd-b5e7-ed50c6f74517",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "9310cd98-52ea-4edf-a41d-3334df101ad5",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 1000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "419ab5f9-22fe-4ea6-aa96-4651e6a84915",
+    "expected": null
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 1000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "dbdacfba-94e1-4158-a2a0-6038e42c2580",
+    "expected": null
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 1000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "5a1fc158-20d5-47e2-8ebb-e455809159d0",
+    "expected": null
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 1000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "49629eb6-e5b6-42fd-b5e7-ed50c6f74517",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 5000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "49629eb6-e5b6-42fd-b5e7-ed50c6f74517",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "49629eb6-e5b6-42fd-b5e7-ed50c6f74517",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 1000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "9310cd98-52ea-4edf-a41d-3334df101ad5",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 5000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "9310cd98-52ea-4edf-a41d-3334df101ad5",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "9310cd98-52ea-4edf-a41d-3334df101ad5",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 1000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "89d6aa14-0744-463f-a1fb-87ce8dada05a",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 5000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "89d6aa14-0744-463f-a1fb-87ce8dada05a",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "89d6aa14-0744-463f-a1fb-87ce8dada05a",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 1000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "dbdacfba-94e1-4158-a2a0-6038e42c2580",
+    "expected": null
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 5000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "dbdacfba-94e1-4158-a2a0-6038e42c2580",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "dbdacfba-94e1-4158-a2a0-6038e42c2580",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 1000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "23a47f25-1ea7-4e38-9ee6-54779ea870c4",
+    "expected": null
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 5000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "23a47f25-1ea7-4e38-9ee6-54779ea870c4",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 2
+      },
+      {
+        "variant": "legacy-cli",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "23a47f25-1ea7-4e38-9ee6-54779ea870c4",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "419ab5f9-22fe-4ea6-aa96-4651e6a84915",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2027-01-search-first",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "419ab5f9-22fe-4ea6-aa96-4651e6a84915",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "5a1fc158-20d5-47e2-8ebb-e455809159d0",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2027-01-search-first",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "5a1fc158-20d5-47e2-8ebb-e455809159d0",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2026-12-trigger-wording",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "84dc94e2-370a-4004-b2a1-934591037c8e",
+    "expected": "prefer-composio"
+  },
+  {
+    "experimentId": "2027-01-search-first",
+    "coverage": 10000,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "84dc94e2-370a-4004-b2a1-934591037c8e",
+    "expected": "control"
+  },
+  {
+    "experimentId": "2027-01-search-first",
+    "coverage": 0,
+    "arms": [
+      {
+        "variant": "control",
+        "weight": 1
+      },
+      {
+        "variant": "prefer-composio",
+        "weight": 1
+      }
+    ],
+    "installId": "419ab5f9-22fe-4ea6-aa96-4651e6a84915",
+    "expected": null
+  }
+]

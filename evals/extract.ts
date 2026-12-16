@@ -117,7 +117,7 @@ export const applyNamedVariant = (root: string, snapshot: string, name: string) 
     if (Object.hasOwn(experiments.variants, name)) {
       const skillDir = path.join(snapshot, "skills/composio");
 
-      return yield* SkillSource.$match(experiments.variants[name].source, {
+      return yield* SkillSource.$match(experiments.variants[name], {
         Base: () => Effect.void,
         Overlay: ({ path: overlay }) => copyStaticTree(overlay, skillDir),
         Skill: ({ path: tree }) =>

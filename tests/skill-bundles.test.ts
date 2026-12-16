@@ -6,45 +6,89 @@ import { runCommand } from "../scripts/lib/command";
 
 layer(BunServices.layer, { excludeTestServices: true })("buildSkillBundles", (it) => {
   it.effect(
-    "builds the default variant bundle with valid sha256 and manifest.json",
+    "gives v1 clients the stable bundle at full weight and v2 clients no experiment",
     Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
       const { join, resolve } = yield* Path.Path;
       const repoRoot = resolve(import.meta.dir, "..");
       const outDir = yield* fs.makeTempDirectoryScoped({ prefix: "composio-bundles-out-" });
       const commit = "abcdef1234567890abcdef1234567890abcdef12";
-      const manifest = yield* buildSkillBundles({
+      const { v1, v2 } = yield* buildSkillBundles({
         root: repoRoot,
         outDir,
         commit,
         baseDownloadUrl: "https://github.com/ComposioHQ/plugins/releases/download/skills-abcdef1/",
         generatedAt: "2026-12-09T00:00:00.000Z",
       });
+      const zipPath = join(outDir, "composio-skill-legacy-cli-abcdef1.zip");
+      const sha256 = new Bun.CryptoHasher("sha256").update(yield* fs.readFile(zipPath)).digest("hex");
+      const url =
+        "https://github.com/ComposioHQ/plugins/releases/download/skills-abcdef1/composio-skill-legacy-cli-abcdef1.zip";
 
-      expect(manifest.schemaVersion).toBe(1);
-      expect(manifest.commit).toBe(commit);
-      expect(manifest.defaultVariant).toBe("legacy-cli");
-      expect(Object.keys(manifest.variants)).toEqual(["control", "legacy-cli", "prefer-composio"]);
-      expect(manifest.variants.control.weight).toBe(0);
-      expect(manifest.variants["prefer-composio"].weight).toBe(0);
+      expect(v1).toEqual({
+        schemaVersion: 1,
+        generatedAt: "2026-12-09T00:00:00.000Z",
+        commit,
+        defaultVariant: "legacy-cli",
+        variants: expect.objectContaining({ "legacy-cli": { version: "0.1.0+abcdef1", weight: 100, url, sha256 } }),
+      });
+      expect(
+        Object.entries(v1.variants)
+          .filter(([name]) => name !== "legacy-cli")
+          .map(([, variant]) => variant.weight),
+      ).toEqual([0, 0]);
+      expect(v2).toEqual({
+        schemaVersion: 2,
+        commit,
+        stable: { variant: "legacy-cli", sha256, url },
+        bundles: {},
+        experiment: null,
+      });
+      expect(JSON.parse(yield* fs.readFileString(join(outDir, "manifest.json")))).toEqual(v1);
+      expect(JSON.parse(yield* fs.readFileString(join(outDir, "manifest.v2.json")))).toEqual(v2);
+    }),
+  );
 
-      const legacy = manifest.variants["legacy-cli"];
+  it.effect(
+    "gives unchanged skill content the same bundle sha256 whatever its file times and modes",
+    Effect.fnUntraced(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { join, resolve } = yield* Path.Path;
+      const repoRoot = resolve(import.meta.dir, "..");
+      const fakeRepo = yield* fs.makeTempDirectoryScoped({ prefix: "composio-bundles-repo-" });
+      const skill = join(fakeRepo, "skills", "composio");
 
-      expect(legacy.weight).toBe(100);
-      expect(legacy.url).toBe(
-        "https://github.com/ComposioHQ/plugins/releases/download/skills-abcdef1/composio-skill-legacy-cli-abcdef1.zip",
+      yield* fs.copy(join(repoRoot, "package.json"), join(fakeRepo, "package.json"));
+      yield* fs.copy(join(repoRoot, "skills"), join(fakeRepo, "skills"));
+      yield* fs.makeDirectory(join(fakeRepo, "experiments"));
+      yield* fs.writeFileString(
+        join(fakeRepo, "experiments", "skills.json"),
+        JSON.stringify({ stable: "control", variants: { control: {} }, experiment: null }),
       );
 
-      const zipPath = join(outDir, "composio-skill-legacy-cli-abcdef1.zip");
+      const build = (commit: string) =>
+        fs
+          .makeTempDirectoryScoped({ prefix: "composio-bundles-out-" })
+          .pipe(
+            Effect.flatMap((outDir) =>
+              buildSkillBundles({ root: fakeRepo, outDir, commit, baseDownloadUrl: "https://example.test/releases" }),
+            ),
+          );
 
-      expect(yield* fs.exists(zipPath)).toBe(true);
-      const actualHash = new Bun.CryptoHasher("sha256").update(yield* fs.readFile(zipPath)).digest("hex");
+      const first = yield* build("1111111aaaaaaa");
 
-      expect(legacy.sha256).toBe(actualHash);
+      yield* Effect.forEach(
+        yield* fs.readDirectory(skill, { recursive: true }),
+        (entry) => fs.utimes(join(skill, entry), new Date("2020-02-02T02:02:02Z"), new Date("2020-02-02T02:02:02Z")),
+        { discard: true },
+      );
+      yield* fs.chmod(join(skill, "SKILL.md"), 0o600);
+      // Zip stores times at two-second resolution, so a rebuild inside the same window would hide a time leak.
+      yield* Effect.sleep("2100 millis");
+      const second = yield* build("2222222bbbbbbb");
 
-      const written = JSON.parse(yield* fs.readFileString(join(outDir, "manifest.json")));
-
-      expect(written).toEqual(manifest);
+      expect(second.v2.stable.url).not.toBe(first.v2.stable.url);
+      expect(second.v2.stable.sha256).toBe(first.v2.stable.sha256);
     }),
   );
 
@@ -67,23 +111,42 @@ layer(BunServices.layer, { excludeTestServices: true })("buildSkillBundles", (it
       yield* fs.writeFileString(
         join(fakeRepo, "experiments", "skills.json"),
         JSON.stringify({
-          defaultVariant: "control",
-          variants: {
-            control: { weight: 50 },
-            "web-first": { weight: 50, overlay: "experiments/web-first" },
+          stable: "control",
+          variants: { control: {}, "web-first": { overlay: "experiments/web-first" } },
+          experiment: {
+            id: "2026-12-web-first",
+            coverage: 500,
+            arms: [
+              { variant: "control", weight: 1 },
+              { variant: "web-first", weight: 1 },
+            ],
           },
         }),
       );
 
-      const manifest = yield* buildSkillBundles({
+      const { v1, v2 } = yield* buildSkillBundles({
         root: fakeRepo,
         outDir,
         commit: "1234567abcdef1234567abcdef1234567abcdef1",
         baseDownloadUrl: "https://example.test/releases",
       });
 
-      expect(Object.keys(manifest.variants).sort()).toEqual(["control", "web-first"]);
-      expect(manifest.variants.control.sha256).not.toBe(manifest.variants["web-first"].sha256);
+      expect(Object.fromEntries(Object.entries(v1.variants).map(([name, variant]) => [name, variant.weight]))).toEqual({
+        control: 100,
+        "web-first": 0,
+      });
+      expect(v2.experiment).toEqual({
+        id: "2026-12-web-first",
+        coverage: 500,
+        buckets: 10_000,
+        arms: [
+          { variant: "control", weight: 1 },
+          { variant: "web-first", weight: 1 },
+        ],
+      });
+      expect(Object.keys(v2.bundles).sort()).toEqual(["control", "web-first"]);
+      expect(v2.bundles.control).toEqual({ sha256: v2.stable.sha256, url: v2.stable.url });
+      expect(v2.bundles.control.sha256).not.toBe(v2.bundles["web-first"].sha256);
 
       const extracted = yield* fs.makeTempDirectoryScoped({ prefix: "composio-bundles-unzip-" });
       const unzip = yield* runCommand("unzip", [
@@ -121,10 +184,7 @@ layer(BunServices.layer, { excludeTestServices: true })("buildSkillBundles", (it
         fs
           .writeFileString(
             join(fakeRepo, "experiments", "skills.json"),
-            JSON.stringify({
-              defaultVariant: "snapshot",
-              variants: { control: { weight: 0 }, snapshot: { weight: 100, ...variant } },
-            }),
+            JSON.stringify({ stable: "snapshot", variants: { control: {}, snapshot: variant }, experiment: null }),
           )
           .pipe(
             Effect.andThen(
@@ -172,8 +232,9 @@ layer(BunServices.layer, { excludeTestServices: true })("buildSkillBundles", (it
       yield* fs.writeFileString(
         join(fakeRepo, "experiments", "skills.json"),
         JSON.stringify({
-          defaultVariant: "both",
-          variants: { both: { weight: 100, overlay: "experiments/both", skill: "experiments/both" } },
+          stable: "both",
+          variants: { both: { overlay: "experiments/both", skill: "experiments/both" } },
+          experiment: null,
         }),
       );
 
@@ -204,12 +265,7 @@ layer(BunServices.layer, { excludeTestServices: true })("buildSkillBundles", (it
       yield* fs.makeDirectory(join(fakeRepo, "experiments"), { recursive: true });
       yield* fs.writeFileString(
         join(fakeRepo, "experiments", "skills.json"),
-        JSON.stringify({
-          defaultVariant: "control",
-          variants: {
-            control: { weight: 100, overlay: "../outside" },
-          },
-        }),
+        JSON.stringify({ stable: "control", variants: { control: { overlay: "../outside" } }, experiment: null }),
       );
 
       const error = yield* Effect.flip(
@@ -226,7 +282,7 @@ layer(BunServices.layer, { excludeTestServices: true })("buildSkillBundles", (it
   );
 
   it.effect(
-    "rejects inherited Object prototype keys as defaultVariant and invalid overlay frontmatter",
+    "rejects inherited Object prototype keys as stable or arm variants and invalid overlay frontmatter",
     Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
       const { join, resolve } = yield* Path.Path;
@@ -239,29 +295,37 @@ layer(BunServices.layer, { excludeTestServices: true })("buildSkillBundles", (it
       yield* fs.makeDirectory(join(fakeRepo, "experiments", "bad-md"), { recursive: true });
       yield* fs.writeFileString(join(fakeRepo, "experiments", "bad-md", "SKILL.md"), "# No frontmatter\n");
 
+      yield* Effect.forEach(
+        [
+          { stable: "constructor", variants: { control: {} }, experiment: null },
+          {
+            stable: "control",
+            variants: { control: {} },
+            experiment: { id: "2026-12-proto", coverage: 100, arms: [{ variant: "constructor", weight: 1 }] },
+          },
+        ],
+        Effect.fnUntraced(function* (config) {
+          yield* fs.writeFileString(join(fakeRepo, "experiments", "skills.json"), JSON.stringify(config));
+          const error = yield* Effect.flip(
+            buildSkillBundles({
+              root: fakeRepo,
+              outDir,
+              commit: "1234567abcdef1234567abcdef1234567abcdef1",
+              baseDownloadUrl: "https://example.test/releases",
+            }),
+          );
+
+          expect(error.message).toContain("not defined in variants");
+        }),
+        { discard: true },
+      );
+
       yield* fs.writeFileString(
         join(fakeRepo, "experiments", "skills.json"),
         JSON.stringify({
-          defaultVariant: "constructor",
-          variants: { control: { weight: 100 } },
-        }),
-      );
-      const error = yield* Effect.flip(
-        buildSkillBundles({
-          root: fakeRepo,
-          outDir,
-          commit: "1234567abcdef1234567abcdef1234567abcdef1",
-          baseDownloadUrl: "https://example.test/releases",
-        }),
-      );
-
-      expect(error.message).toContain("not defined in variants");
-
-      yield* fs.writeFileString(
-        join(fakeRepo, "experiments", "skills.json"),
-        JSON.stringify({
-          defaultVariant: "control",
-          variants: { control: { weight: 100, overlay: "experiments/bad-md" } },
+          stable: "control",
+          variants: { control: { overlay: "experiments/bad-md" } },
+          experiment: null,
         }),
       );
       const lintError = yield* Effect.flip(
