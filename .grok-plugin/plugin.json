@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "description": "Discover tools and work across connected apps with Composio.",
   "author": {
-    "name": "Composio"
+    "name": "Composio",
+    "url": "https://composio.dev"
   },
   "license": "MIT",
   "homepage": "https://composio.dev",

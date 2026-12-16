@@ -1,7 +1,8 @@
 {
   "name": "composio-plugins",
   "owner": {
-    "name": "Composio"
+    "name": "Composio",
+    "url": "https://composio.dev"
   },
   "plugins": [
     {

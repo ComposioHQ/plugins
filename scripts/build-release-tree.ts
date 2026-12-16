@@ -12,6 +12,7 @@ const releasePackage = Schema.fromJsonString(
     version: Schema.String,
     description: Schema.optionalKey(Schema.String),
     license: Schema.optionalKey(Schema.String),
+    keywords: Schema.optionalKey(Schema.Array(Schema.String)),
     repository: Schema.optionalKey(Schema.Json),
     pi: Schema.Struct({ skills: Schema.Array(Schema.String) }),
   }),
