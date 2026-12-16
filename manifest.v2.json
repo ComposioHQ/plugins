@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 2,
+  "commit": "1f5e45784f7a0b9fcbb5d9730aba48457baac61bb0843d9f461450fbdac5e55d",
+  "stable": {
+    "variant": "legacy-cli",
+    "sha256": "5dba4a8a24f1a77211d275f86ae73b12b69ab7d618e2e18b1824a7aa17f6bcde",
+    "url": "https://github.com/ComposioHQ/plugins/releases/download/skills-1f5e457/composio-skill-legacy-cli-1f5e457.zip"
+  },
+  "bundles": {},
+  "experiment": null
+}

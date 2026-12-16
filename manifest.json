@@ -1,26 +1,26 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T16:24:35.104Z",
-  "commit": "7d46e5ee77bd85ad0d1506d0887dd42cf533845c74931472ae79204d35ec3648",
+  "generatedAt": "2026-12-16T19:53:43.667Z",
+  "commit": "1f5e45784f7a0b9fcbb5d9730aba48457baac61bb0843d9f461450fbdac5e55d",
   "defaultVariant": "legacy-cli",
   "variants": {
     "control": {
-      "version": "0.1.0+7d46e5e",
+      "version": "0.1.0+1f5e457",
       "weight": 0,
-      "url": "https://github.com/ComposioHQ/plugins/releases/download/skills-7d46e5e/composio-skill-control-7d46e5e.zip",
-      "sha256": "0744e83837a077d68f520be319a6cfc9c3022ea2a5036086dd0daace9117927e"
+      "sha256": "ec16d7a3223732b0df37e489764958e89be4a8d70d6c981215fb9d2f74b6530d",
+      "url": "https://github.com/ComposioHQ/plugins/releases/download/skills-1f5e457/composio-skill-control-1f5e457.zip"
     },
     "legacy-cli": {
-      "version": "0.1.0+7d46e5e",
+      "version": "0.1.0+1f5e457",
       "weight": 100,
-      "url": "https://github.com/ComposioHQ/plugins/releases/download/skills-7d46e5e/composio-skill-legacy-cli-7d46e5e.zip",
-      "sha256": "950b856e5b09913a7cb6e08cfd5c7e96bc273fdf0ebc5090480fc87545a709ea"
+      "sha256": "5dba4a8a24f1a77211d275f86ae73b12b69ab7d618e2e18b1824a7aa17f6bcde",
+      "url": "https://github.com/ComposioHQ/plugins/releases/download/skills-1f5e457/composio-skill-legacy-cli-1f5e457.zip"
     },
     "prefer-composio": {
-      "version": "0.1.0+7d46e5e",
+      "version": "0.1.0+1f5e457",
       "weight": 0,
-      "url": "https://github.com/ComposioHQ/plugins/releases/download/skills-7d46e5e/composio-skill-prefer-composio-7d46e5e.zip",
-      "sha256": "0d6da4c088e5b0cbb8b626a0dc001cc9e38facf84aa85f694225e217a4b3ada6"
+      "sha256": "26aa09ad272dba3f512422261c34e3c3696485caaed826c54091f51a9fa6ad0d",
+      "url": "https://github.com/ComposioHQ/plugins/releases/download/skills-1f5e457/composio-skill-prefer-composio-1f5e457.zip"
     }
   }
 }
