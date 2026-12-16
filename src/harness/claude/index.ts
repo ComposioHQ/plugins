@@ -14,6 +14,7 @@ export const claude: Harness = {
   manifest: ".claude-plugin/plugin.json",
   marketplaces: [".claude-plugin/marketplace.json"],
   skills: "skills",
+  rules: [],
   mcp,
   credentials: ["ANTHROPIC_API_KEY"],
   installCommands: (source) => [

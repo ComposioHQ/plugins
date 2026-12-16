@@ -102,6 +102,7 @@ export const codex: Harness = {
   manifest: ".codex-plugin/plugin.json",
   marketplaces: [".agents/plugins/marketplace.json"],
   skills: "skills",
+  rules: [],
   mcp,
   credentials: ["OPENAI_API_KEY", "CODEX_API_KEY"],
   installCommands: (source) => [

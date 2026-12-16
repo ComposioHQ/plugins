@@ -34,6 +34,7 @@ export interface HarnessManifest {
   readonly manifest: string;
   readonly marketplaces: readonly string[];
   readonly skills: string;
+  readonly rules: readonly string[];
   readonly mcp: McpConfig | null;
 }
 

@@ -25,6 +25,7 @@ export const antigravity: Harness = {
   manifest: ".antigravity-plugin/plugin.json",
   marketplaces: [],
   skills: "skills",
+  rules: ["rules/AGENTS.md"],
   mcp,
   credentials: ["GEMINI_API_KEY"],
   installCommands: (source) => [["plugin", "install", source]],

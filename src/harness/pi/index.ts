@@ -28,6 +28,7 @@ export const pi: Harness = {
   manifest: "package.json",
   marketplaces: [],
   skills: "skills",
+  rules: [],
   mcp: null,
   credentials: ["ANTHROPIC_API_KEY"],
   installCommands: (source) => [["install", source]],

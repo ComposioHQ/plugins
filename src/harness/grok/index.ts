@@ -26,6 +26,7 @@ export const grok: Harness = {
   manifest: ".grok-plugin/plugin.json",
   marketplaces: [".grok-plugin/marketplace.json"],
   skills: "skills",
+  rules: [],
   mcp,
   credentials: ["XAI_API_KEY"],
   installCommands: (source) => [["plugin", "install", source, "--trust"]],

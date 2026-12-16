@@ -61,6 +61,7 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
         host.manifest,
         ...host.marketplaces,
         host.skills,
+        ...host.rules,
         ...(host.mcp ? [host.mcp.file] : []),
       ]);
       const development = [

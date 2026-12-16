@@ -43,6 +43,8 @@ export const buildReleaseTree = (source: string, dest: string) =>
 
       for (const marketplace of host.marketplaces) paths.add(marketplace);
 
+      for (const rule of host.rules) paths.add(rule);
+
       if (host.mcp) paths.add(host.mcp.file);
     }
 
