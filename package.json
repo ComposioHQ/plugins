@@ -4,6 +4,15 @@
   "description": "Shared Composio skills for agent harnesses",
   "type": "module",
   "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "composio",
+    "integrations",
+    "connected-apps",
+    "mcp",
+    "automation",
+    "web-search"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ComposioHQ/plugins.git"

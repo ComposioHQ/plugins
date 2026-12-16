@@ -83,7 +83,15 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
       expect(included).toEqual([]);
       const pkg = JSON.parse(yield* fs.readFileString(path.join(root, "package.json")));
 
-      expect(Object.keys(pkg).sort()).toEqual(["description", "license", "name", "pi", "repository", "version"]);
+      expect(Object.keys(pkg).sort()).toEqual([
+        "description",
+        "keywords",
+        "license",
+        "name",
+        "pi",
+        "repository",
+        "version",
+      ]);
       expect(pkg.pi).toEqual({ skills: ["./skills"] });
     }),
   );
