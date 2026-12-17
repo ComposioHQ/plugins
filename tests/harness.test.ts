@@ -3,11 +3,13 @@ import { expect, layer } from "@voila.dev/effect-bun-test";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess } from "effect/process";
 import { userInfo } from "node:os";
+import { antigravity } from "../src/harness/antigravity";
 import { claude } from "../src/harness/claude";
 import { createCell } from "../src/harness/cell";
 import { installAndList } from "../src/harness/install";
 import { pi } from "../src/harness/pi";
 import { harnesses } from "../src/harness/registry";
+import { readLockedToolVersions } from "../src/harness/tool-versions";
 import { capture } from "../src/process";
 
 layer(BunServices.layer, { excludeTestServices: true })((it) => {
@@ -62,6 +64,15 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
     }),
   );
 
+  it.effect(
+    "Antigravity cells turn off the agy self-updater so the locked binary stays in place",
+    Effect.fnUntraced(function* () {
+      const cell = yield* createCell(antigravity);
+
+      expect(cell.env.AGY_CLI_DISABLE_AUTO_UPDATE).toBe("true");
+    }),
+  );
+
   it("each harness uses its native installation commands", () => {
     expect(harnesses.map((host) => host.installCommands("/source"))).toEqual([
       [
@@ -107,12 +118,13 @@ layer(BunServices.layer, { excludeTestServices: true })((it) => {
       const path = yield* Path.Path;
       const cell = yield* createCell(claude);
       const bin = path.join(cell.binDir, "claude");
+      const { claude: version } = yield* readLockedToolVersions(path.resolve(import.meta.dir, ".."), ["claude"]);
 
       yield* fs.writeFileString(
         bin,
         `#!/bin/sh
 case "$1 $2" in
-  '--version ') echo '2.1.336 (Claude Code)' ;;
+  '--version ') echo '${version} (Claude Code)' ;;
   'plugin details') printf 'Source: composio@composio-plugins\\n  Skills (1)  unrelated\\n' ;;
 esac
 `,

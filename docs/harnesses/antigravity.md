@@ -1,6 +1,6 @@
 # Antigravity
 
-Version 1.5.23 · 2026-12-04
+Version 1.5.32 · 2026-12-17
 
 ## Manifest
 

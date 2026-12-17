@@ -2,13 +2,14 @@ min_version = "2026.11.8"
 
 [tool_alias]
 bun = "http:bun"
+opencode = "npm:@opencode/cli"
 
 [tools]
 node = "26.14.0"
-claude = "2.1.336"
+claude = "2.1.341"
 codex = "0.173.0"
-pi = "1.8.0"
-agy = "1.5.23"
+pi = "1.9.0"
+agy = "1.5.32"
 grok = "1.0.100"
 opencode = "2.4.4"
 
@@ -24,6 +25,10 @@ checksum = "sha512:e0c2055c799cb47d84840c4b5e6dbfab136dbf5edd16d2c9ca5bda382b2b8
 url = "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.5.tgz"
 checksum = "sha512:2165fd0442e8187014b4ca2791e49a35a6705f3464fa80f0e8c93e1c115777728760804d06c20646ea4c64f7203680db2692eeea00098c8a0854f66db75689d6"
 
+
+[env]
+# agy otherwise replaces its own binary inside the pinned mise install.
+AGY_CLI_DISABLE_AUTO_UPDATE = "true"
 
 [settings]
 lockfile = true
