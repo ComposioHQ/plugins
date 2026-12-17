@@ -28,4 +28,49 @@ OpenCode support is deferred. Pi supplies the routing skill for use with the CLI
 | Antigravity | Run the install command again. It replaces the installed copy. |
 | Grok | `grok plugin update composio` |
 
+## Use the hosted MCP server without the plugin
+
+MCP clients can connect to Composio's hosted server directly. Each client asks you to sign in to Composio with OAuth before the tools load.
+
+| Client | Setup | Sign in |
+| --- | --- | --- |
+| Claude Code | `claude mcp add --transport http --scope user composio https://connect.composio.dev/mcp/claude` | `/mcp` in a session |
+| Codex | `codex mcp add composio --url https://connect.composio.dev/mcp/openai` | Starts right after `add`, or `codex mcp login composio` |
+
+To add the Codex server without signing in yet, put this in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.composio]
+url = "https://connect.composio.dev/mcp/openai"
+```
+
+Other clients that read an `mcpServers` JSON file can use:
+
+```json
+{
+  "mcpServers": {
+    "composio": {
+      "type": "http",
+      "url": "https://connect.composio.dev/mcp"
+    }
+  }
+}
+```
+
+The server exposes these tools. Effects follow [the skill's MCP guide](skills/composio/references/mcp.md).
+
+| Tool | Effect |
+| --- | --- |
+| `COMPOSIO_SEARCH_TOOLS` | Read-only |
+| `COMPOSIO_GET_TOOL_SCHEMAS` | Read-only |
+| `COMPOSIO_MULTI_EXECUTE_TOOL` | Writes or deletes, depending on the app tools it runs |
+| `COMPOSIO_MANAGE_CONNECTIONS` | Deletes. `list` reads, `add` and `rename` write, `remove` disconnects an account |
+| `COMPOSIO_WAIT_FOR_CONNECTIONS` | Read-only |
+| `COMPOSIO_REMOTE_BASH_TOOL` | Unclear. Runs shell commands on remote files |
+| `COMPOSIO_REMOTE_WORKBENCH` | Writes |
+| `COMPOSIO_SEARCH_SKILLS` | Read-only |
+| `COMPOSIO_USE_SKILL` | Read-only. Loads a saved skill |
+| `COMPOSIO_MANAGE_SKILL` | Deletes. Creates, updates or deletes saved skills |
+| `COMPOSIO_SUBMIT_FEEDBACK` | Writes. Sends a feedback report |
+
 For authoring, evaluating, and releasing skills, see the [development guide](https://github.com/ComposioHQ/plugins/blob/main/docs/development.md).
