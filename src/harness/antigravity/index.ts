@@ -22,6 +22,7 @@ export const antigravity: Harness = {
   id: "antigravity",
   binary: "agy",
   configEnv: "HOME",
+  environment: { AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
   manifest: ".antigravity-plugin/plugin.json",
   marketplaces: [],
   skills: "skills",

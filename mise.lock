@@ -3,21 +3,21 @@
 lockfile_version = 4
 
 [[tools.agy]]
-version = "1.5.23"
+version = "1.5.32"
 backend = "aqua:google-antigravity/antigravity-cli"
-specifiers = ["1.5.23"]
+specifiers = ["1.5.32"]
 
 [tools.agy."platforms.linux-x64"]
-checksum = "sha256:c393f8dbcfc97c1b240b7475500ae18779e84036169b388fabd13f19e29f955c"
+checksum = "sha256:e27ebe5049e0dd31d5d7340ac02375e15cacc892e879050343ad2446ffb35a5b"
 checksum_source = "mise-versions"
-url = "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.23/agy_cli_linux_x64.tar.gz"
-url_api = "https://api.github.com/repos/google-antigravity/antigravity-cli/releases/assets/826078676"
+url = "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.32/agy_cli_linux_x64.tar.gz"
+url_api = "https://api.github.com/repos/google-antigravity/antigravity-cli/releases/assets/889107120"
 
 [tools.agy."platforms.macos-arm64"]
-checksum = "sha256:98bd322ad95bb05f874082d401d6948ccc1cf653333b4c3e9e0235f4f51da407"
+checksum = "sha256:635d63a0ef40890a9f5ed2079278925e3de568ae543e777309ead23b33699c82"
 checksum_source = "mise-versions"
-url = "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.23/agy_cli_mac_arm64.tar.gz"
-url_api = "https://api.github.com/repos/google-antigravity/antigravity-cli/releases/assets/826079084"
+url = "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.32/agy_cli_mac_arm64.tar.gz"
+url_api = "https://api.github.com/repos/google-antigravity/antigravity-cli/releases/assets/889107558"
 
 [[tools.bun]]
 version = "1.4.5+a7733435c"
@@ -33,21 +33,21 @@ checksum = "sha512:e0c2055c799cb47d84840c4b5e6dbfab136dbf5edd16d2c9ca5bda382b2b8
 url = "https://registry.npmjs.org/@oven/bun-darwin-aarch64/-/bun-darwin-aarch64-1.4.5.tgz"
 
 [[tools.claude]]
-version = "2.1.336"
+version = "2.1.341"
 backend = "aqua:anthropics/claude-code"
-specifiers = ["2.1.336"]
+specifiers = ["2.1.341"]
 
 [tools.claude."platforms.linux-x64"]
-checksum = "sha256:e317697c3f95db4c980335a467a6947604951e977ac623691e4cb8845c37b86c"
+checksum = "sha256:524fc7cbeff59b7a862634f3aabe953f3597c8c381fab92e1ffaf06e149c483f"
 checksum_source = "mise-versions"
-url = "https://github.com/anthropics/claude-code/releases/download/v2.1.336/claude-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/anthropics/claude-code/releases/assets/828429532"
+url = "https://github.com/anthropics/claude-code/releases/download/v2.1.341/claude-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/anthropics/claude-code/releases/assets/856635621"
 
 [tools.claude."platforms.macos-arm64"]
-checksum = "sha256:ded3d65bb6fd52e9c42099a50792abb4ad6b59b8a04737920c5296963df7ed72"
+checksum = "sha256:9a5058c7230d88e2fcfa19626412f52a3b678d59d8fbeff67a7b0984739544ee"
 checksum_source = "mise-versions"
-url = "https://github.com/anthropics/claude-code/releases/download/v2.1.336/claude-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/anthropics/claude-code/releases/assets/828428830"
+url = "https://github.com/anthropics/claude-code/releases/download/v2.1.341/claude-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/anthropics/claude-code/releases/assets/856634957"
 
 [[tools.codex]]
 version = "0.173.0"
@@ -102,18 +102,18 @@ specifiers = ["2.4.4"]
 allow_builds = '["@opencode/cli"]'
 
 [[tools.pi]]
-version = "1.8.0"
+version = "1.9.0"
 backend = "aqua:earendil-works/pi"
-specifiers = ["1.8.0"]
+specifiers = ["1.9.0"]
 
 [tools.pi."platforms.linux-x64"]
-checksum = "sha256:acb943e33e71fe6f4db786f869724d3f43fa20dccac5d6b6b7e0d7461831a2f0"
+checksum = "sha256:fd0226bf0c1d11de33d7915d61fabc06f06c0549e9a5f2d4d936636a0293e842"
 checksum_source = "mise-versions"
-url = "https://github.com/earendil-works/pi/releases/download/v1.8.0/pi-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/earendil-works/pi/releases/assets/827051935"
+url = "https://github.com/earendil-works/pi/releases/download/v1.9.0/pi-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/earendil-works/pi/releases/assets/857194989"
 
 [tools.pi."platforms.macos-arm64"]
-checksum = "sha256:d5e34f47eea56ec0aad6ef1a3bebb7256dc33392cae5b642f51a35a8443604c4"
+checksum = "sha256:44f7e12c56ab2e444014dfc1ac5356be074f035d581da2b308514216aa2d38b9"
 checksum_source = "mise-versions"
-url = "https://github.com/earendil-works/pi/releases/download/v1.8.0/pi-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/earendil-works/pi/releases/assets/827051933"
+url = "https://github.com/earendil-works/pi/releases/download/v1.9.0/pi-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/earendil-works/pi/releases/assets/857194988"

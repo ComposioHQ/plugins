@@ -1,6 +1,6 @@
 # Claude
 
-Version 2.1.336 · 2026-12-04
+Version 2.1.341 · 2026-12-17
 
 ## Manifest
 
