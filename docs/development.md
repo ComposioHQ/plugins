@@ -12,6 +12,18 @@ Agent harnesses receive the static release tree. It contains Markdown skills and
 
 Run `mise install` and `bun install --frozen-lockfile`. Use `bun run verify:install` to install the release tree in a fresh home for each harness and check that it lists the Composio skill. This check makes zero model calls. See [Authoring skills](https://github.com/ComposioHQ/plugins/blob/main/docs/authoring.md) to add or change a skill.
 
+
+## Delivery check
+
+Run `bun run check:delivery` to see what each marketplace installs today and whether its MCP address works. It makes zero model calls and prints a Markdown report. It exits 1 when a check fails.
+
+- [listings.ts](../src/delivery/listings.ts) names each live listing, the repository it installs from, and how its plugin declares the MCP server. A listing follows the default branch unless its marketplace pins a commit. For Cursor, the check reads the pinned commit from the listing page.
+- For each listing, the check reads the plugin manifest at that commit and resolves its MCP declaration. A path that leaves the plugin directory fails. An address that differs from the one this repository uses for the same marketplace is reported as a warning.
+- Every MCP address, from the listings and from this repository's manifests, gets an unauthenticated `initialize` request. It must answer 401 with a `resource_metadata` challenge that describes the same address, and the authorization server must let a new client register. Any other status, including a server error, fails.
+- With `COMPOSIO_CONSUMER_API_KEY` set, the check also opens an MCP session with the key and requires `tools/list` to return at least one tool. Without it, the report marks tools as not checked. An unauthenticated probe cannot tell a wrong path from a right one, because the server challenges every path under `/mcp`.
+
+The [Check delivery](../.github/workflows/delivery.yml) workflow runs the check every day and on demand, and writes the report to the run summary. While the check fails, it keeps one open issue titled "Delivery check is failing" updated with the latest report, and closes it after the next passing run. Set the `COMPOSIO_CONSUMER_API_KEY` repository secret to include tool discovery. The Claude directory is not checked, because it serves a submitted copy of an internal repository.
+
 ## Harness integration
 
 The [Harness contract](../src/harness/harness.ts) defines the operations every supported harness provides. Each directory owns its manifest rules, commands, credential names, inventory parser, and transcript evidence.
