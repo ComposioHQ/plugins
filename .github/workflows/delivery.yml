@@ -1,0 +1,60 @@
+name: Check delivery
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delivery-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        with:
+          version: 2026.11.8
+          install_args: bun
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check what each marketplace installs and probe each MCP address
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COMPOSIO_CONSUMER_API_KEY: ${{ secrets.COMPOSIO_CONSUMER_API_KEY }}
+        run: |
+          set -o pipefail
+          bun run --silent check:delivery | tee "$RUNNER_TEMP/delivery.md"
+      - name: Publish the report
+        if: always()
+        run: |
+          if [[ -s "$RUNNER_TEMP/delivery.md" ]]; then cat "$RUNNER_TEMP/delivery.md" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Track failures in one issue
+        if: always() && (steps.check.outcome == 'success' || steps.check.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.check.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Delivery check is failing"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            | jq -r --arg title "$title" '[.[] | select(.title == $title)][0].number // empty')
+          if [[ "$OUTCOME" == "failure" ]]; then
+            { cat "$RUNNER_TEMP/delivery.md" 2>/dev/null; printf '\n[Latest run](%s)\n' "$RUN_URL"; } > "$RUNNER_TEMP/issue.md"
+            if [[ -n "$number" ]]; then
+              gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/issue.md"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/issue.md"
+            fi
+          elif [[ -n "$number" ]]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "The delivery check passed again in $RUN_URL."
+          fi
